@@ -1,0 +1,9 @@
+parameters:
+    level: max
+    paths:
+        - Bluenostrum/
+        - tests
+    scanFiles:
+        - vendor/squizlabs/php_codesniffer/autoload.php
+    bootstrapFiles:
+        - tests/bootstrap.php

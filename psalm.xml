@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<psalm
+    errorLevel="1"
+    resolveFromConfigFile="true"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns="https://getpsalm.org/schema/config"
+    xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
+    findUnusedCode="false"
+    findUnusedBaselineRecord="false"
+    cacheDirectory="var/psalm"
+    autoloader="tests/bootstrap.php"
+>
+    <projectFiles>
+        <directory name="Bluenostrum"/>
+        <directory name="tests"/>
+        <ignoreFiles>
+            <directory name="vendor"/>
+            <directory name="tests/Fixture"/>
+        </ignoreFiles>
+    </projectFiles>
+    <stubs>
+        <file name="vendor/squizlabs/php_codesniffer/src/Sniffs/Sniff.php"/>
+        <file name="vendor/squizlabs/php_codesniffer/src/Files/File.php"/>
+        <file name="vendor/squizlabs/php_codesniffer/src/Files/LocalFile.php"/>
+        <file name="vendor/squizlabs/php_codesniffer/src/Config.php"/>
+        <file name="vendor/squizlabs/php_codesniffer/src/Ruleset.php"/>
+        <file name="vendor/squizlabs/php_codesniffer/src/Fixer.php"/>
+    </stubs>
+</psalm>

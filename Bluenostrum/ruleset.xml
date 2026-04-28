@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<ruleset name="Bluenostrum">
+    <description>Bluenostrum architecture enforcement rules for PHP_CodeSniffer.</description>
+</ruleset>

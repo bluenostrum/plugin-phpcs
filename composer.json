@@ -1,0 +1,67 @@
+{
+    "name": "bluenostrum/phpcs-rules",
+    "description": "Custom PHP_CodeSniffer rules for bluenostrum architecture enforcement",
+    "license": "proprietary",
+    "type": "phpcodesniffer-standard",
+    "authors": [
+        {
+            "name": "Antonio del Olmo",
+            "email": "adelolmo@bluenostrum.com"
+        }
+    ],
+    "require": {
+        "php": "^8.5",
+        "squizlabs/php_codesniffer": "^4.0"
+    },
+    "require-dev": {
+        "ext-xdebug": "*",
+        "doctrine/coding-standard": "^14.0",
+        "ergebnis/composer-normalize": "^2.50",
+        "php-parallel-lint/php-parallel-lint": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^12.5",
+        "rector/rector": "^2.3",
+        "vimeo/psalm": "^6.16"
+    },
+    "autoload": {
+        "psr-4": {
+            "Bluenostrum\\": "Bluenostrum/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Bluenostrum\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "ergebnis/composer-normalize": true
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "dev:fix": [
+            "@putenv XDEBUG_MODE=off",
+            "rector process",
+            "@dev:phpcbf"
+        ],
+        "dev:lint": "parallel-lint ./Bluenostrum",
+        "dev:phpcbf": "phpcbf",
+        "dev:phpcs": "phpcs -s --colors",
+        "dev:phpstan": "phpstan analyse --memory-limit 2G",
+        "dev:phpunit": "php vendor/bin/phpunit --configuration phpunit.xml.dist --no-coverage",
+        "dev:psalm": "psalm --config psalm.xml",
+        "dev:rector": "rector process --dry-run",
+        "dev:test": [
+            "@putenv XDEBUG_MODE=off",
+            "@composer audit",
+            "@dev:lint",
+            "@dev:phpcs",
+            "@dev:rector",
+            "@dev:phpstan",
+            "@dev:psalm",
+            "@dev:phpunit"
+        ]
+    }
+}
