@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+
+final class WrongGroupsWithArguments
+{
+    #[CoversClass(Foo::class)]
+    #[DataProvider('provider')]
+    #[TestDox('it works')]
+    public function testFoo(): void
+    {
+    }
+}

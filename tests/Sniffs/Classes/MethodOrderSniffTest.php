@@ -18,7 +18,7 @@ final class MethodOrderSniffTest extends TestCase
 {
     private const string SNIFF_CODE = 'Bluenostrum.Classes.MethodOrder';
 
-    private const string FIXTURE_DIR = __DIR__ . '/../../Fixture/';
+    private const string FIXTURE_DIR = __DIR__ . '/../../Fixture/MethodOrder/';
 
     #[TestDox('No errors for correctly ordered methods')]
     public function testCorrectOrderProducesNoErrors(): void
