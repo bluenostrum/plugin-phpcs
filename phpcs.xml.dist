@@ -5,11 +5,7 @@
     <arg name="report" value="full"/>
 
     <!-- coding standard -->
-    <rule ref="Doctrine" />
-
-    <!-- Recommended replacements -->
-    <rule ref="SlevomatCodingStandard.TypeHints.DNFTypeHintFormat"/>
-    <rule ref="Generic.WhiteSpace.LanguageConstructSpacing"/>
+    <rule ref="Bluenostrum" />
 
     <!-- Paths to check -->
     <file>Bluenostrum</file>
@@ -18,12 +14,6 @@
     <!-- Exclude test fixtures and bootstrap -->
     <exclude-pattern>tests/Fixture</exclude-pattern>
     <exclude-pattern>tests/bootstrap.php</exclude-pattern>
-
-    <rule ref="Generic.Files.LineEndings">
-        <properties>
-            <property name="eolChar" value="\n"/>
-        </properties>
-    </rule>
 
     <!-- Exclude line length rule for test files -->
     <rule ref="Generic.Files.LineLength">

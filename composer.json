@@ -11,11 +11,11 @@
     ],
     "require": {
         "php": "^8.5",
+        "doctrine/coding-standard": "^14.0",
         "squizlabs/php_codesniffer": "^4.0"
     },
     "require-dev": {
         "ext-xdebug": "*",
-        "doctrine/coding-standard": "^14.0",
         "ergebnis/composer-normalize": "^2.50",
         "php-parallel-lint/php-parallel-lint": "^1.4",
         "phpstan/phpstan": "^2.1",
