@@ -16,9 +16,9 @@
     },
     "require-dev": {
         "ext-xdebug": "*",
-        "ergebnis/composer-normalize": "^2.50",
+        "ergebnis/composer-normalize": "^2.52",
         "php-parallel-lint/php-parallel-lint": "^1.4",
-        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan": "^2.2",
         "phpunit/phpunit": "^13.1",
         "rector/rector": "^2.3",
         "vimeo/psalm": "^6.16"
