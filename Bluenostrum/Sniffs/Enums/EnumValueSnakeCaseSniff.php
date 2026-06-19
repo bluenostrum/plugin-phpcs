@@ -26,18 +26,18 @@ use const T_STRING;
 use const T_WHITESPACE;
 
 /**
- * Requires every string-backed enum value to be written in kebab-case.
+ * Requires every string-backed enum value to be written in snake_case.
  *
  * Only string-backed enums are inspected; pure and int-backed enums are
  * ignored. Violations are reported but not auto-fixed, because rewriting a
  * value would silently change the data persisted for that case.
  */
-final class EnumValueKebabCaseSniff implements Sniff
+final class EnumValueSnakeCaseSniff implements Sniff
 {
-    public const string CODE_NOT_KEBAB_CASE = 'NotKebabCase';
+    public const string CODE_NOT_SNAKE_CASE = 'NotSnakeCase';
 
     /**
-     * Validates the kebab-case rule for the value of a single case.
+     * Validates the snake_case rule for the value of a single case.
      *
      * @param array<int, array<string, mixed>> $tokens
      */
@@ -63,14 +63,14 @@ final class EnumValueKebabCaseSniff implements Sniff
 
         $value = strlen($raw) < 2 ? $raw : substr($raw, 1, -1);
 
-        if (preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $value) === 1) {
+        if (preg_match('/^[a-z0-9]+(_[a-z0-9]+)*$/', $value) === 1) {
             return;
         }
 
         $phpcsFile->addError(
-            sprintf('Enum string value "%s" must be kebab-case.', $value),
+            sprintf('Enum string value "%s" must be snake_case.', $value),
             $valuePtr,
-            self::CODE_NOT_KEBAB_CASE,
+            self::CODE_NOT_SNAKE_CASE,
         );
     }
 

@@ -13,11 +13,11 @@ use PHPUnit\Framework\TestCase;
 use function count;
 use function dirname;
 
-final class EnumValueKebabCaseSniffTest extends TestCase
+final class EnumValueSnakeCaseSniffTest extends TestCase
 {
-    private const string SNIFF_CODE = 'Bluenostrum.Enums.EnumValueKebabCase';
+    private const string SNIFF_CODE = 'Bluenostrum.Enums.EnumValueSnakeCase';
 
-    private const string FIXTURE_DIR = __DIR__ . '/../../Fixture/EnumValueKebabCase/';
+    private const string FIXTURE_DIR = __DIR__ . '/../../Fixture/EnumValueSnakeCase/';
 
     /**
      * Returns error source codes for a fixture file.
@@ -61,7 +61,7 @@ final class EnumValueKebabCaseSniffTest extends TestCase
         return $localFile;
     }
 
-    #[TestDox('No errors for kebab-case values, and int-backed and pure enums are ignored')]
+    #[TestDox('No errors for snake_case values, and int-backed and pure enums are ignored')]
     public function testCorrectValuesProduceNoErrors(): void
     {
         $errors = $this->getErrorsForFixture('Correct.inc');
@@ -69,12 +69,12 @@ final class EnumValueKebabCaseSniffTest extends TestCase
         self::assertSame([], $errors);
     }
 
-    #[TestDox('One error per non-kebab-case string value')]
+    #[TestDox('One error per non-snake_case string value')]
     public function testWrongValuesProduceErrors(): void
     {
         $errors = $this->getErrorsForFixture('WrongValue.inc');
 
         self::assertSame(2, count($errors));
-        self::assertContains(self::SNIFF_CODE . '.NotKebabCase', $errors);
+        self::assertContains(self::SNIFF_CODE . '.NotSnakeCase', $errors);
     }
 }

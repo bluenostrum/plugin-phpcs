@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Bluenostrum\Tests\Fixture\EnumValueKebabCase;
+namespace Bluenostrum\Tests\Fixture\EnumValueSnakeCase;
 
 enum Status: string
 {
     case ACTIVE = 'active';
-    case IN_PROGRESS = 'in-progress';
+    case IN_PROGRESS = 'in_progress';
     case DONE = 'done';
 }
 
