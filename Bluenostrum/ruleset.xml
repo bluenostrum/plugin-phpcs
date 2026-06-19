@@ -18,6 +18,24 @@
     <rule ref="SlevomatCodingStandard.TypeHints.DNFTypeHintFormat"/>
     <rule ref="Generic.WhiteSpace.LanguageConstructSpacing"/>
 
+    <!-- Avoid inline string interpolation; prefer sprintf() -->
+    <rule ref="SlevomatCodingStandard.Strings.DisallowVariableParsing">
+        <properties>
+            <property name="disallowDollarCurlySyntax" value="true"/>
+            <property name="disallowSimpleSyntax" value="true"/>
+            <property name="disallowCurlyDollarSyntax" value="true"/>
+        </properties>
+    </rule>
+
+    <!-- Use DateTimeImmutable; never mutable DateTime -->
+    <rule ref="SlevomatCodingStandard.PHP.ForbiddenClasses">
+        <properties>
+            <property name="forbiddenClasses" type="array">
+                <element key="DateTime" value="DateTimeImmutable"/>
+            </property>
+        </properties>
+    </rule>
+
     <rule ref="Generic.Files.LineEndings">
         <properties>
             <property name="eolChar" value="\n"/>
