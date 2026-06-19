@@ -20,102 +20,6 @@ final class AttributeOrderSniffTest extends TestCase
 
     private const string FIXTURE_DIR = __DIR__ . '/../../Fixture/AttributeOrder/';
 
-    #[TestDox('No errors for a single attribute')]
-    public function testSingleAttributeProducesNoErrors(): void
-    {
-        $errors = $this->getErrorsForFixture('CorrectSingleAttribute.inc');
-
-        self::assertSame([], $errors);
-    }
-
-    #[TestDox('No errors for correctly ordered multiple groups')]
-    public function testCorrectMultipleGroupsProducesNoErrors(): void
-    {
-        $errors = $this->getErrorsForFixture('CorrectMultipleGroups.inc');
-
-        self::assertSame([], $errors);
-    }
-
-    #[TestDox('No errors for correctly ordered intra-group attributes')]
-    public function testCorrectIntraGroupProducesNoErrors(): void
-    {
-        $errors = $this->getErrorsForFixture('CorrectIntraGroup.inc');
-
-        self::assertSame([], $errors);
-    }
-
-    #[TestDox('Error when multiple attribute groups are not alphabetical')]
-    public function testWrongMultipleGroupsProducesError(): void
-    {
-        $errors = $this->getErrorsForFixture('WrongMultipleGroups.inc');
-
-        self::assertNotSame([], $errors);
-    }
-
-    #[TestDox('Error when intra-group attributes are not alphabetical')]
-    public function testWrongIntraGroupProducesError(): void
-    {
-        $errors = $this->getErrorsForFixture('WrongIntraGroup.inc');
-
-        self::assertNotSame([], $errors);
-    }
-
-    #[TestDox('Error when attribute groups with arguments are not alphabetical')]
-    public function testWrongGroupsWithArgumentsProducesError(): void
-    {
-        $errors = $this->getErrorsForFixture('WrongGroupsWithArguments.inc');
-
-        self::assertNotSame([], $errors);
-    }
-
-    #[TestDox('No errors for correctly ordered property attributes')]
-    public function testCorrectPropertyAttributesProducesNoErrors(): void
-    {
-        $errors = $this->getErrorsForFixture('CorrectPropertyAttributes.inc');
-
-        self::assertSame([], $errors);
-    }
-
-    #[TestDox('Error when property attributes are not alphabetical')]
-    public function testWrongPropertyAttributesProducesError(): void
-    {
-        $errors = $this->getErrorsForFixture('WrongPropertyAttributes.inc');
-
-        self::assertNotSame([], $errors);
-    }
-
-    #[TestDox('No errors for correctly ordered parameter attributes')]
-    public function testCorrectParameterAttributesProducesNoErrors(): void
-    {
-        $errors = $this->getErrorsForFixture('CorrectParameterAttributes.inc');
-
-        self::assertSame([], $errors);
-    }
-
-    #[TestDox('Error when parameter attributes are not alphabetical')]
-    public function testWrongParameterAttributesProducesError(): void
-    {
-        $errors = $this->getErrorsForFixture('WrongParameterAttributes.inc');
-
-        self::assertNotSame([], $errors);
-    }
-
-    #[TestDox('No errors for correctly ordered class attributes')]
-    public function testCorrectClassAttributesProducesNoErrors(): void
-    {
-        $errors = $this->getErrorsForFixture('CorrectClassAttributes.inc');
-
-        self::assertSame([], $errors);
-    }
-
-    #[TestDox('Error when class attributes are not alphabetical')]
-    public function testWrongClassAttributesProducesError(): void
-    {
-        $errors = $this->getErrorsForFixture('WrongClassAttributes.inc');
-
-        self::assertNotSame([], $errors);
-    }
-
     /** @return iterable<string, array{string}> */
     public static function fixerProvider(): iterable
     {
@@ -125,21 +29,6 @@ final class AttributeOrderSniffTest extends TestCase
         yield 'wrong property attributes' => ['WrongPropertyAttributes.inc'];
         yield 'wrong parameter attributes' => ['WrongParameterAttributes.inc'];
         yield 'wrong class attributes' => ['WrongClassAttributes.inc'];
-    }
-
-    #[DataProvider('fixerProvider')]
-    #[TestDox('Fixer produces expected output for $_dataName')]
-    public function testFixerProducesExpectedOutput(string $fixture): void
-    {
-        $localFile = $this->processFixture($fixture);
-
-        $localFile->fixer->fixFile();
-
-        $result       = $localFile->fixer->getContents();
-        $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
-        $expected     = file_get_contents($expectedPath);
-
-        self::assertSame($expected, $result);
     }
 
     /**
@@ -186,5 +75,116 @@ final class AttributeOrderSniffTest extends TestCase
         $localFile->process();
 
         return $localFile;
+    }
+
+    #[TestDox('No errors for correctly ordered class attributes')]
+    public function testCorrectClassAttributesProducesNoErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('CorrectClassAttributes.inc');
+
+        self::assertSame([], $errors);
+    }
+
+    #[TestDox('No errors for correctly ordered intra-group attributes')]
+    public function testCorrectIntraGroupProducesNoErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('CorrectIntraGroup.inc');
+
+        self::assertSame([], $errors);
+    }
+
+    #[TestDox('No errors for correctly ordered multiple groups')]
+    public function testCorrectMultipleGroupsProducesNoErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('CorrectMultipleGroups.inc');
+
+        self::assertSame([], $errors);
+    }
+
+    #[TestDox('No errors for correctly ordered parameter attributes')]
+    public function testCorrectParameterAttributesProducesNoErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('CorrectParameterAttributes.inc');
+
+        self::assertSame([], $errors);
+    }
+
+    #[TestDox('No errors for correctly ordered property attributes')]
+    public function testCorrectPropertyAttributesProducesNoErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('CorrectPropertyAttributes.inc');
+
+        self::assertSame([], $errors);
+    }
+
+    #[DataProvider('fixerProvider')]
+    #[TestDox('Fixer produces expected output for $_dataName')]
+    public function testFixerProducesExpectedOutput(string $fixture): void
+    {
+        $localFile = $this->processFixture($fixture);
+
+        $localFile->fixer->fixFile();
+
+        $result       = $localFile->fixer->getContents();
+        $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
+        $expected     = file_get_contents($expectedPath);
+
+        self::assertSame($expected, $result);
+    }
+
+    #[TestDox('No errors for a single attribute')]
+    public function testSingleAttributeProducesNoErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('CorrectSingleAttribute.inc');
+
+        self::assertSame([], $errors);
+    }
+
+    #[TestDox('Error when class attributes are not alphabetical')]
+    public function testWrongClassAttributesProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('WrongClassAttributes.inc');
+
+        self::assertNotSame([], $errors);
+    }
+
+    #[TestDox('Error when attribute groups with arguments are not alphabetical')]
+    public function testWrongGroupsWithArgumentsProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('WrongGroupsWithArguments.inc');
+
+        self::assertNotSame([], $errors);
+    }
+
+    #[TestDox('Error when intra-group attributes are not alphabetical')]
+    public function testWrongIntraGroupProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('WrongIntraGroup.inc');
+
+        self::assertNotSame([], $errors);
+    }
+
+    #[TestDox('Error when multiple attribute groups are not alphabetical')]
+    public function testWrongMultipleGroupsProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('WrongMultipleGroups.inc');
+
+        self::assertNotSame([], $errors);
+    }
+
+    #[TestDox('Error when parameter attributes are not alphabetical')]
+    public function testWrongParameterAttributesProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('WrongParameterAttributes.inc');
+
+        self::assertNotSame([], $errors);
+    }
+
+    #[TestDox('Error when property attributes are not alphabetical')]
+    public function testWrongPropertyAttributesProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('WrongPropertyAttributes.inc');
+
+        self::assertNotSame([], $errors);
     }
 }

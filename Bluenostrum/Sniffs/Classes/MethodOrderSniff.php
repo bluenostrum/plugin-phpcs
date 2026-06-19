@@ -64,11 +64,174 @@ final class MethodOrderSniff implements Sniff
 {
     public const string CODE_INCORRECT_ORDER = 'IncorrectMethodOrder';
 
-    /** @return list<int|string> */
-    #[Override]
-    public function register(): array
+    /**
+     * @param array<int, array<string, mixed>> $tokens
+     *
+     * @return MethodInfo
+     */
+    private function buildMethodInfo(array $tokens, int $funcPtr, string $name): array
     {
-        return [T_CLASS, T_ENUM];
+        /** @var array{has_body: bool} $props */
+        $props    = [
+            'has_body' => isset($tokens[$funcPtr]['scope_closer']),
+        ];
+        $blockEnd = $this->findBlockEnd($tokens, $funcPtr, $props);
+
+        return [
+            'funcPtr'       => $funcPtr,
+            'name'          => $name,
+            'isConstructor' => $name === '__construct',
+            'blockStart'    => $this->findBlockStart($tokens, $funcPtr),
+            'blockEnd'      => $blockEnd,
+            'contentStart'  => $this->findContentStart(
+                $tokens,
+                $this->findBlockStart($tokens, $funcPtr),
+            ),
+        ];
+    }
+
+    /**
+     * @param list<MethodInfo> $methods
+     *
+     * @return list<MethodInfo>
+     */
+    private function computeExpectedOrder(array $methods): array
+    {
+        $sorted = $methods;
+
+        usort(
+            $sorted,
+            /**
+             * @param MethodInfo $a
+             * @param MethodInfo $b
+             */
+            static function (array $a, array $b): int {
+                if ($a['isConstructor']) {
+                    return -1;
+                }
+
+                if ($b['isConstructor']) {
+                    return 1;
+                }
+
+                return strtolower($a['name']) <=> strtolower($b['name']);
+            },
+        );
+
+        return $sorted;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $tokens
+     * @param array{has_body: bool}            $props
+     */
+    private function findBlockEnd(array $tokens, int $funcPtr, array $props): int
+    {
+        if ($props['has_body']) {
+            $closer = $tokens[$funcPtr]['scope_closer'];
+            assert(is_int($closer));
+
+            return $closer;
+        }
+
+        $parenCloser = $tokens[$funcPtr]['parenthesis_closer'];
+        assert(is_int($parenCloser));
+
+        $ptr = $parenCloser + 1;
+
+        while (isset($tokens[$ptr]) && $tokens[$ptr]['code'] !== T_SEMICOLON) {
+            ++$ptr;
+        }
+
+        return $ptr;
+    }
+
+    /** @param array<int, array<string, mixed>> $tokens */
+    private function findBlockStart(array $tokens, int $funcPtr): int
+    {
+        $ptr           = $funcPtr;
+        $modifierCodes = [T_PUBLIC, T_PROTECTED, T_PRIVATE, T_STATIC, T_FINAL, T_ABSTRACT];
+
+        while ($ptr > 0) {
+            $prev = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
+
+            if (! in_array($tokens[$prev]['code'], $modifierCodes, true)) {
+                break;
+            }
+
+            $ptr = $prev;
+        }
+
+        $ptr = $this->skipLeadingAttributes($tokens, $ptr);
+
+        return $this->skipLeadingDocblock($tokens, $ptr);
+    }
+
+    /** @param array<int, array<string, mixed>> $tokens */
+    private function findContentStart(array $tokens, int $blockStart): int
+    {
+        $line = $tokens[$blockStart]['line'];
+        assert(is_int($line));
+
+        $ptr = $blockStart;
+
+        while ($ptr > 0 && $tokens[$ptr - 1]['line'] === $line) {
+            --$ptr;
+        }
+
+        return $ptr;
+    }
+
+    /**
+     * @param list<MethodInfo> $actual
+     * @param list<MethodInfo> $expected
+     */
+    private function fixOrder(File $phpcsFile, array $actual, array $expected): void
+    {
+        /** @var array<int, array<string, mixed>> $tokens */
+        $tokens = $phpcsFile->getTokens();
+        $fixer  = $phpcsFile->fixer;
+
+        $regionStart = $actual[0]['contentStart'];
+
+        /** @psalm-var MethodInfo $lastMethod */
+        $lastMethod = array_last($actual);
+
+        $regionEnd = $lastMethod['blockEnd'];
+
+        $blocks = [];
+
+        foreach ($expected as $method) {
+            $blocks[] = $this->getTokenContent($tokens, $method['contentStart'], $method['blockEnd']);
+        }
+
+        $eol        = $phpcsFile->eolChar;
+        $newContent = implode($eol . $eol, $blocks);
+
+        $fixer->beginChangeset();
+
+        $fixer->replaceToken($regionStart, $newContent);
+
+        for ($i = $regionStart + 1; $i <= $regionEnd; ++$i) {
+            $fixer->replaceToken($i, '');
+        }
+
+        $fixer->endChangeset();
+    }
+
+    /** @param array<int, array<string, mixed>> $tokens */
+    private function getTokenContent(array $tokens, int $start, int $end): string
+    {
+        $content = '';
+
+        for ($i = $start; $i <= $end; ++$i) {
+            $tokenContent = $tokens[$i]['content'];
+            assert(is_string($tokenContent));
+
+            $content .= $tokenContent;
+        }
+
+        return $content;
     }
 
     #[Override]
@@ -156,174 +319,11 @@ final class MethodOrderSniff implements Sniff
         return $stackPtr + 1;
     }
 
-    /**
-     * @param array<int, array<string, mixed>> $tokens
-     *
-     * @return MethodInfo
-     */
-    private function buildMethodInfo(array $tokens, int $funcPtr, string $name): array
+    /** @return list<int|string> */
+    #[Override]
+    public function register(): array
     {
-        /** @var array{has_body: bool} $props */
-        $props    = [
-            'has_body' => isset($tokens[$funcPtr]['scope_closer']),
-        ];
-        $blockEnd = $this->findBlockEnd($tokens, $funcPtr, $props);
-
-        return [
-            'funcPtr'       => $funcPtr,
-            'name'          => $name,
-            'isConstructor' => $name === '__construct',
-            'blockStart'    => $this->findBlockStart($tokens, $funcPtr),
-            'blockEnd'      => $blockEnd,
-            'contentStart'  => $this->findContentStart(
-                $tokens,
-                $this->findBlockStart($tokens, $funcPtr),
-            ),
-        ];
-    }
-
-    /**
-     * @param list<MethodInfo> $methods
-     *
-     * @return list<MethodInfo>
-     */
-    private function computeExpectedOrder(array $methods): array
-    {
-        $sorted = $methods;
-
-        usort(
-            $sorted,
-            /**
-             * @param MethodInfo $a
-             * @param MethodInfo $b
-             */
-            static function (array $a, array $b): int {
-                if ($a['isConstructor']) {
-                    return -1;
-                }
-
-                if ($b['isConstructor']) {
-                    return 1;
-                }
-
-                return strtolower($a['name']) <=> strtolower($b['name']);
-            },
-        );
-
-        return $sorted;
-    }
-
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function findContentStart(array $tokens, int $blockStart): int
-    {
-        $line = $tokens[$blockStart]['line'];
-        assert(is_int($line));
-
-        $ptr = $blockStart;
-
-        while ($ptr > 0 && $tokens[$ptr - 1]['line'] === $line) {
-            --$ptr;
-        }
-
-        return $ptr;
-    }
-
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function findBlockStart(array $tokens, int $funcPtr): int
-    {
-        $ptr           = $funcPtr;
-        $modifierCodes = [T_PUBLIC, T_PROTECTED, T_PRIVATE, T_STATIC, T_FINAL, T_ABSTRACT];
-
-        while ($ptr > 0) {
-            $prev = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
-
-            if (! in_array($tokens[$prev]['code'], $modifierCodes, true)) {
-                break;
-            }
-
-            $ptr = $prev;
-        }
-
-        $ptr = $this->skipLeadingAttributes($tokens, $ptr);
-
-        return $this->skipLeadingDocblock($tokens, $ptr);
-    }
-
-    /**
-     * @param array<int, array<string, mixed>> $tokens
-     * @param array{has_body: bool}            $props
-     */
-    private function findBlockEnd(array $tokens, int $funcPtr, array $props): int
-    {
-        if ($props['has_body']) {
-            $closer = $tokens[$funcPtr]['scope_closer'];
-            assert(is_int($closer));
-
-            return $closer;
-        }
-
-        $parenCloser = $tokens[$funcPtr]['parenthesis_closer'];
-        assert(is_int($parenCloser));
-
-        $ptr = $parenCloser + 1;
-
-        while (isset($tokens[$ptr]) && $tokens[$ptr]['code'] !== T_SEMICOLON) {
-            ++$ptr;
-        }
-
-        return $ptr;
-    }
-
-    /**
-     * @param list<MethodInfo> $actual
-     * @param list<MethodInfo> $expected
-     */
-    private function fixOrder(File $phpcsFile, array $actual, array $expected): void
-    {
-        /** @var array<int, array<string, mixed>> $tokens */
-        $tokens = $phpcsFile->getTokens();
-        $fixer  = $phpcsFile->fixer;
-
-        $regionStart = $actual[0]['contentStart'];
-
-        /** @psalm-var MethodInfo $lastMethod */
-        $lastMethod = array_last($actual);
-
-        $regionEnd = $lastMethod['blockEnd'];
-
-        $blocks = [];
-
-        foreach ($expected as $method) {
-            $blocks[] = $this->getTokenContent($tokens, $method['contentStart'], $method['blockEnd']);
-        }
-
-        $eol        = $phpcsFile->eolChar;
-        $newContent = implode($eol . $eol, $blocks);
-
-        $fixer->beginChangeset();
-
-        $fixer->replaceToken($regionStart, $newContent);
-
-        for ($i = $regionStart + 1; $i <= $regionEnd; ++$i) {
-            $fixer->replaceToken($i, '');
-        }
-
-        $fixer->endChangeset();
-    }
-
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function getTokenContent(array $tokens, int $start, int $end): string
-    {
-        $content = '';
-
-        for ($i = $start; $i <= $end; ++$i) {
-            $tokenContent = $tokens[$i]['content'];
-            assert(is_string($tokenContent));
-
-            $content .= $tokenContent;
-        }
-
-        return $content;
+        return [T_CLASS, T_ENUM];
     }
 
     /** @param array<int, array<string, mixed>> $tokens */

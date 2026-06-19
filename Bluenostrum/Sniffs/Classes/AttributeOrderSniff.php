@@ -49,34 +49,19 @@ final class AttributeOrderSniff implements Sniff
 {
     public const string CODE_INCORRECT_ORDER = 'IncorrectOrder';
 
-    /** @return list<int|string> */
-    #[Override]
-    public function register(): array
+    /** @param array<int, array<string, mixed>> $tokens */
+    private function checkIntraGroupOrder(File $phpcsFile, array $tokens, int $opener): void
     {
-        return [T_ATTRIBUTE];
-    }
+        $closer = $tokens[$opener]['attribute_closer'];
+        assert(is_int($closer));
 
-    #[Override]
-    public function process(File $phpcsFile, int $stackPtr): int
-    {
-        /** @var array<int, array<string, mixed>> $tokens */
-        $tokens = $phpcsFile->getTokens();
+        $attributes = $this->collectIntraGroupAttributes($tokens, $opener, $closer);
 
-        // Skip if this is not the first attribute group in a sequence.
-        if ($this->hasPrecedingAttributeGroup($tokens, $stackPtr)) {
-            return $stackPtr + 1;
+        if (count($attributes) <= 1) {
+            return;
         }
 
-        $groups = $this->collectConsecutiveGroups($tokens, $stackPtr);
-
-        if (count($groups) <= 1) {
-            // Single group — check intra-group ordering instead.
-            $this->checkIntraGroupOrder($phpcsFile, $tokens, $stackPtr);
-
-            return $stackPtr + 1;
-        }
-
-        $expected = $groups;
+        $expected = $attributes;
 
         usort(
             $expected,
@@ -84,13 +69,13 @@ final class AttributeOrderSniff implements Sniff
              * @param AttributeInfo $a
              * @param AttributeInfo $b
              */
-            static fn(array $a, array $b): int => strtolower($a['name']) <=> strtolower($b['name']),
+            static fn (array $a, array $b): int => strtolower($a['name']) <=> strtolower($b['name']),
         );
 
         $isCorrect = true;
 
-        for ($i = 0, $count = count($groups); $i < $count; ++$i) {
-            if ($groups[$i]['name'] !== $expected[$i]['name']) {
+        for ($i = 0, $count = count($attributes); $i < $count; ++$i) {
+            if ($attributes[$i]['name'] !== $expected[$i]['name']) {
                 $isCorrect = false;
 
                 break;
@@ -98,41 +83,24 @@ final class AttributeOrderSniff implements Sniff
         }
 
         if ($isCorrect) {
-            // Groups are sorted — still check within each group.
-            foreach ($groups as $group) {
-                $this->checkIntraGroupOrder($phpcsFile, $tokens, $group['start']);
-            }
-
-            return $stackPtr + 1;
+            return;
         }
 
         $fix = $phpcsFile->addFixableError(
             sprintf(
-                'Attribute #[%s] is out of order. Expected #[%s] at this position.',
-                $groups[$i]['name'],
+                'Attribute %s is out of order. Expected %s at this position.',
+                $attributes[$i]['name'],
                 $expected[$i]['name'],
             ),
-            $groups[$i]['start'],
+            $attributes[$i]['start'],
             self::CODE_INCORRECT_ORDER,
         );
 
-        if ($fix) {
-            $this->fixGroupOrder($phpcsFile, $tokens, $groups, $expected);
+        if (! $fix) {
+            return;
         }
 
-        return $stackPtr + 1;
-    }
-
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function hasPrecedingAttributeGroup(array $tokens, int $stackPtr): bool
-    {
-        $ptr = $stackPtr - 1;
-
-        while ($ptr >= 0 && $tokens[$ptr]['code'] === T_WHITESPACE) {
-            --$ptr;
-        }
-
-        return $ptr >= 0 && $tokens[$ptr]['code'] === T_ATTRIBUTE_END;
+        $this->fixIntraGroupOrder($phpcsFile, $tokens, $opener, $closer, $expected);
     }
 
     /**
@@ -172,89 +140,6 @@ final class AttributeOrderSniff implements Sniff
         return $groups;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function resolveGroupName(array $tokens, int $opener): string
-    {
-        return $this->resolveAttributeName($tokens, $opener + 1);
-    }
-
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function resolveAttributeName(array $tokens, int $from): string
-    {
-        $ptr = $from;
-
-        while (isset($tokens[$ptr]) && $tokens[$ptr]['code'] === T_WHITESPACE) {
-            ++$ptr;
-        }
-
-        $name = '';
-
-        while (
-            isset($tokens[$ptr])
-            && ($tokens[$ptr]['code'] === T_STRING || $tokens[$ptr]['code'] === T_NS_SEPARATOR)
-        ) {
-            $content = $tokens[$ptr]['content'];
-            assert(is_string($content));
-
-            $name .= $content;
-            ++$ptr;
-        }
-
-        return $name;
-    }
-
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function checkIntraGroupOrder(File $phpcsFile, array $tokens, int $opener): void
-    {
-        $closer = $tokens[$opener]['attribute_closer'];
-        assert(is_int($closer));
-
-        $attributes = $this->collectIntraGroupAttributes($tokens, $opener, $closer);
-
-        if (count($attributes) <= 1) {
-            return;
-        }
-
-        $expected = $attributes;
-
-        usort(
-            $expected,
-            /**
-             * @param AttributeInfo $a
-             * @param AttributeInfo $b
-             */
-            static fn(array $a, array $b): int => strtolower($a['name']) <=> strtolower($b['name']),
-        );
-
-        $isCorrect = true;
-
-        for ($i = 0, $count = count($attributes); $i < $count; ++$i) {
-            if ($attributes[$i]['name'] !== $expected[$i]['name']) {
-                $isCorrect = false;
-
-                break;
-            }
-        }
-
-        if ($isCorrect) {
-            return;
-        }
-
-        $fix = $phpcsFile->addFixableError(
-            sprintf(
-                'Attribute %s is out of order. Expected %s at this position.',
-                $attributes[$i]['name'],
-                $expected[$i]['name'],
-            ),
-            $attributes[$i]['start'],
-            self::CODE_INCORRECT_ORDER,
-        );
-
-        if ($fix) {
-            $this->fixIntraGroupOrder($phpcsFile, $tokens, $opener, $closer, $attributes, $expected);
-        }
-    }
-
     /**
      * @param array<int, array<string, mixed>> $tokens
      *
@@ -288,12 +173,14 @@ final class AttributeOrderSniff implements Sniff
 
             while ($ptr < $closer) {
                 $code = $tokens[$ptr]['code'];
+                assert(is_int($code) || is_string($code));
 
                 if ($code === T_COMMA && $depth === 0) {
                     break;
                 }
 
                 $content = $tokens[$ptr]['content'];
+                assert(is_string($content));
 
                 if ($content === '(') {
                     ++$depth;
@@ -310,10 +197,15 @@ final class AttributeOrderSniff implements Sniff
                 'start' => $start,
                 'end'   => $end,
             ];
-
-            if ($ptr < $closer && $tokens[$ptr]['code'] === T_COMMA) {
-                ++$ptr;
+            if ($ptr >= $closer) {
+                continue;
             }
+
+            if ($tokens[$ptr]['code'] !== T_COMMA) {
+                continue;
+            }
+
+            ++$ptr;
         }
 
         return $attributes;
@@ -326,6 +218,8 @@ final class AttributeOrderSniff implements Sniff
      */
     private function fixGroupOrder(File $phpcsFile, array $tokens, array $actual, array $expected): void
     {
+        assert($actual !== []);
+
         $fixer = $phpcsFile->fixer;
 
         $regionStart = $actual[0]['start'];
@@ -356,7 +250,6 @@ final class AttributeOrderSniff implements Sniff
 
     /**
      * @param array<int, array<string, mixed>> $tokens
-     * @param list<AttributeInfo>              $actual
      * @param list<AttributeInfo>              $expected
      */
     private function fixIntraGroupOrder(
@@ -364,7 +257,6 @@ final class AttributeOrderSniff implements Sniff
         array $tokens,
         int $opener,
         int $closer,
-        array $actual,
         array $expected,
     ): void {
         $fixer = $phpcsFile->fixer;
@@ -401,5 +293,122 @@ final class AttributeOrderSniff implements Sniff
         }
 
         return $content;
+    }
+
+    /** @param array<int, array<string, mixed>> $tokens */
+    private function hasPrecedingAttributeGroup(array $tokens, int $stackPtr): bool
+    {
+        $ptr = $stackPtr - 1;
+
+        while ($ptr >= 0 && $tokens[$ptr]['code'] === T_WHITESPACE) {
+            --$ptr;
+        }
+
+        return $ptr >= 0 && $tokens[$ptr]['code'] === T_ATTRIBUTE_END;
+    }
+
+    #[Override]
+    public function process(File $phpcsFile, int $stackPtr): int
+    {
+        /** @var array<int, array<string, mixed>> $tokens */
+        $tokens = $phpcsFile->getTokens();
+
+        // Skip if this is not the first attribute group in a sequence.
+        if ($this->hasPrecedingAttributeGroup($tokens, $stackPtr)) {
+            return $stackPtr + 1;
+        }
+
+        $groups = $this->collectConsecutiveGroups($tokens, $stackPtr);
+
+        if (count($groups) <= 1) {
+            // Single group — check intra-group ordering instead.
+            $this->checkIntraGroupOrder($phpcsFile, $tokens, $stackPtr);
+
+            return $stackPtr + 1;
+        }
+
+        $expected = $groups;
+
+        usort(
+            $expected,
+            /**
+             * @param AttributeInfo $a
+             * @param AttributeInfo $b
+             */
+            static fn (array $a, array $b): int => strtolower($a['name']) <=> strtolower($b['name']),
+        );
+
+        $isCorrect = true;
+
+        for ($i = 0, $count = count($groups); $i < $count; ++$i) {
+            if ($groups[$i]['name'] !== $expected[$i]['name']) {
+                $isCorrect = false;
+
+                break;
+            }
+        }
+
+        if ($isCorrect) {
+            // Groups are sorted — still check within each group.
+            foreach ($groups as $group) {
+                $this->checkIntraGroupOrder($phpcsFile, $tokens, $group['start']);
+            }
+
+            return $stackPtr + 1;
+        }
+
+        $fix = $phpcsFile->addFixableError(
+            sprintf(
+                'Attribute #[%s] is out of order. Expected #[%s] at this position.',
+                $groups[$i]['name'],
+                $expected[$i]['name'],
+            ),
+            $groups[$i]['start'],
+            self::CODE_INCORRECT_ORDER,
+        );
+
+        if ($fix) {
+            $this->fixGroupOrder($phpcsFile, $tokens, $groups, $expected);
+        }
+
+        return $stackPtr + 1;
+    }
+
+    /** @return list<int|string> */
+    #[Override]
+    public function register(): array
+    {
+        return [T_ATTRIBUTE];
+    }
+
+    /** @param array<int, array<string, mixed>> $tokens */
+    private function resolveAttributeName(array $tokens, int $from): string
+    {
+        $ptr = $from;
+
+        while (isset($tokens[$ptr]) && $tokens[$ptr]['code'] === T_WHITESPACE) {
+            ++$ptr;
+        }
+
+        $name = '';
+
+        while (
+            isset($tokens[$ptr])
+            && ($tokens[$ptr]['code'] === T_STRING || $tokens[$ptr]['code'] === T_NS_SEPARATOR)
+        ) {
+            $content = $tokens[$ptr]['content'];
+            assert(is_string($content));
+
+            $name .= $content;
+            ++$ptr;
+        }
+
+        return $name;
+    }
+
+    /** @param array<int, array<string, mixed>> $tokens */
+    private function resolveGroupName(array $tokens, int $opener): string
+    {
+        return $this->resolveAttributeName($tokens, $opener + 1);
     }
 }

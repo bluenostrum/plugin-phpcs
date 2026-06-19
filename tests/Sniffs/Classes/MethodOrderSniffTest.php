@@ -20,62 +20,6 @@ final class MethodOrderSniffTest extends TestCase
 
     private const string FIXTURE_DIR = __DIR__ . '/../../Fixture/MethodOrder/';
 
-    #[TestDox('No errors for correctly ordered methods')]
-    public function testCorrectOrderProducesNoErrors(): void
-    {
-        $errors = $this->getErrorsForFixture('CorrectOrder.inc');
-
-        self::assertSame([], $errors);
-    }
-
-    #[TestDox('No errors for a class with a single method')]
-    public function testSingleMethodProducesNoErrors(): void
-    {
-        $errors = $this->getErrorsForFixture('SingleMethod.inc');
-
-        self::assertSame([], $errors);
-    }
-
-    #[TestDox('No errors when private sorts before public alphabetically')]
-    public function testPrivateBeforePublicAlphabeticallyIsCorrect(): void
-    {
-        $errors = $this->getErrorsForFixture('PrivateBeforePublic.inc');
-
-        self::assertSame([], $errors);
-    }
-
-    #[TestDox('Error when methods are not in alphabetical order')]
-    public function testWrongAlphabeticalOrderProducesError(): void
-    {
-        $errors = $this->getErrorsForFixture('WrongAlphabeticalOrder.inc');
-
-        self::assertNotSame([], $errors);
-    }
-
-    #[TestDox('Error when a method that sorts earlier comes after one that sorts later')]
-    public function testFactoryAfterPublicProducesError(): void
-    {
-        $errors = $this->getErrorsForFixture('FactoryAfterPublic.inc');
-
-        self::assertNotSame([], $errors);
-    }
-
-    #[TestDox('Error when constructor is not the first method')]
-    public function testConstructorNotFirstProducesError(): void
-    {
-        $errors = $this->getErrorsForFixture('ConstructorNotFirst.inc');
-
-        self::assertNotSame([], $errors);
-    }
-
-    #[TestDox('Error when methods with docblocks and attributes are not alphabetical')]
-    public function testWithDocblocksAndAttributesProducesError(): void
-    {
-        $errors = $this->getErrorsForFixture('WithDocblocksAndAttributes.inc');
-
-        self::assertNotSame([], $errors);
-    }
-
     /** @return iterable<string, array{string}> */
     public static function fixerProvider(): iterable
     {
@@ -83,21 +27,6 @@ final class MethodOrderSniffTest extends TestCase
         yield 'factory after public' => ['FactoryAfterPublic.inc'];
         yield 'constructor not first' => ['ConstructorNotFirst.inc'];
         yield 'docblocks and attributes' => ['WithDocblocksAndAttributes.inc'];
-    }
-
-    #[DataProvider('fixerProvider')]
-    #[TestDox('Fixer produces expected output for $_dataName')]
-    public function testFixerProducesExpectedOutput(string $fixture): void
-    {
-        $localFile = $this->processFixture($fixture);
-
-        $localFile->fixer->fixFile();
-
-        $result       = $localFile->fixer->getContents();
-        $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
-        $expected     = file_get_contents($expectedPath);
-
-        self::assertSame($expected, $result);
     }
 
     /**
@@ -144,5 +73,76 @@ final class MethodOrderSniffTest extends TestCase
         $localFile->process();
 
         return $localFile;
+    }
+
+    #[TestDox('Error when constructor is not the first method')]
+    public function testConstructorNotFirstProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('ConstructorNotFirst.inc');
+
+        self::assertNotSame([], $errors);
+    }
+
+    #[TestDox('No errors for correctly ordered methods')]
+    public function testCorrectOrderProducesNoErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('CorrectOrder.inc');
+
+        self::assertSame([], $errors);
+    }
+
+    #[TestDox('Error when a method that sorts earlier comes after one that sorts later')]
+    public function testFactoryAfterPublicProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('FactoryAfterPublic.inc');
+
+        self::assertNotSame([], $errors);
+    }
+
+    #[DataProvider('fixerProvider')]
+    #[TestDox('Fixer produces expected output for $_dataName')]
+    public function testFixerProducesExpectedOutput(string $fixture): void
+    {
+        $localFile = $this->processFixture($fixture);
+
+        $localFile->fixer->fixFile();
+
+        $result       = $localFile->fixer->getContents();
+        $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
+        $expected     = file_get_contents($expectedPath);
+
+        self::assertSame($expected, $result);
+    }
+
+    #[TestDox('No errors when private sorts before public alphabetically')]
+    public function testPrivateBeforePublicAlphabeticallyIsCorrect(): void
+    {
+        $errors = $this->getErrorsForFixture('PrivateBeforePublic.inc');
+
+        self::assertSame([], $errors);
+    }
+
+    #[TestDox('No errors for a class with a single method')]
+    public function testSingleMethodProducesNoErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('SingleMethod.inc');
+
+        self::assertSame([], $errors);
+    }
+
+    #[TestDox('Error when methods with docblocks and attributes are not alphabetical')]
+    public function testWithDocblocksAndAttributesProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('WithDocblocksAndAttributes.inc');
+
+        self::assertNotSame([], $errors);
+    }
+
+    #[TestDox('Error when methods are not in alphabetical order')]
+    public function testWrongAlphabeticalOrderProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('WrongAlphabeticalOrder.inc');
+
+        self::assertNotSame([], $errors);
     }
 }

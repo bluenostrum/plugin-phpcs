@@ -20,76 +20,12 @@ final class AssertSniffTest extends TestCase
 
     private const string FIXTURE_DIR = __DIR__ . '/../../Fixture/WebmozartAssert/';
 
-    #[TestDox('No errors for a correctly formatted call')]
-    public function testCorrectCallProducesNoErrors(): void
-    {
-        $errors = $this->getErrorsForFixture('CorrectCall.inc');
-
-        self::assertSame([], $errors);
-    }
-
-    #[TestDox('Error when a call is written on a single line')]
-    public function testSingleLineProducesError(): void
-    {
-        $errors = $this->getErrorsForFixture('WrongSingleLine.inc');
-
-        self::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
-    }
-
-    #[TestDox('Error when a call is not followed by a blank line')]
-    public function testMissingBlankLineProducesError(): void
-    {
-        $errors = $this->getErrorsForFixture('WrongMissingBlankLine.inc');
-
-        self::assertContains(self::SNIFF_CODE . '.NoBlankLineAfter', $errors);
-    }
-
-    #[TestDox('Both errors when a call is single line and lacks a blank line')]
-    public function testBothViolationsProduceBothErrors(): void
-    {
-        $errors = $this->getErrorsForFixture('WrongBoth.inc');
-
-        self::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
-        self::assertContains(self::SNIFF_CODE . '.NoBlankLineAfter', $errors);
-    }
-
-    #[TestDox('No errors for an Assert class that is not Webmozart')]
-    public function testNonWebmozartAssertProducesNoErrors(): void
-    {
-        $errors = $this->getErrorsForFixture('NotWebmozartAssert.inc');
-
-        self::assertSame([], $errors);
-    }
-
-    #[TestDox('Error for a fully qualified Webmozart Assert call')]
-    public function testFullyQualifiedProducesError(): void
-    {
-        $errors = $this->getErrorsForFixture('FullyQualified.inc');
-
-        self::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
-    }
-
     /** @return iterable<string, array{string}> */
     public static function fixerProvider(): iterable
     {
         yield 'wrong single line' => ['WrongSingleLine.inc'];
         yield 'wrong missing blank line' => ['WrongMissingBlankLine.inc'];
         yield 'wrong both' => ['WrongBoth.inc'];
-    }
-
-    #[DataProvider('fixerProvider')]
-    #[TestDox('Fixer produces expected output for $_dataName')]
-    public function testFixerProducesExpectedOutput(string $fixture): void
-    {
-        $localFile = $this->processFixture($fixture);
-
-        $localFile->fixer->fixFile();
-
-        $result       = $localFile->fixer->getContents();
-        $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
-        $expected     = file_get_contents($expectedPath);
-
-        self::assertSame($expected, $result);
     }
 
     /**
@@ -132,5 +68,69 @@ final class AssertSniffTest extends TestCase
         $localFile->process();
 
         return $localFile;
+    }
+
+    #[TestDox('Both errors when a call is single line and lacks a blank line')]
+    public function testBothViolationsProduceBothErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('WrongBoth.inc');
+
+        self::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
+        self::assertContains(self::SNIFF_CODE . '.NoBlankLineAfter', $errors);
+    }
+
+    #[TestDox('No errors for a correctly formatted call')]
+    public function testCorrectCallProducesNoErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('CorrectCall.inc');
+
+        self::assertSame([], $errors);
+    }
+
+    #[DataProvider('fixerProvider')]
+    #[TestDox('Fixer produces expected output for $_dataName')]
+    public function testFixerProducesExpectedOutput(string $fixture): void
+    {
+        $localFile = $this->processFixture($fixture);
+
+        $localFile->fixer->fixFile();
+
+        $result       = $localFile->fixer->getContents();
+        $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
+        $expected     = file_get_contents($expectedPath);
+
+        self::assertSame($expected, $result);
+    }
+
+    #[TestDox('Error for a fully qualified Webmozart Assert call')]
+    public function testFullyQualifiedProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('FullyQualified.inc');
+
+        self::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
+    }
+
+    #[TestDox('Error when a call is not followed by a blank line')]
+    public function testMissingBlankLineProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('WrongMissingBlankLine.inc');
+
+        self::assertContains(self::SNIFF_CODE . '.NoBlankLineAfter', $errors);
+    }
+
+    #[TestDox('No errors for an Assert class that is not Webmozart')]
+    public function testNonWebmozartAssertProducesNoErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('NotWebmozartAssert.inc');
+
+        self::assertSame([], $errors);
+    }
+
+    #[TestDox('Error when a call is written on a single line')]
+    public function testSingleLineProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('WrongSingleLine.inc');
+
+        self::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
     }
 }

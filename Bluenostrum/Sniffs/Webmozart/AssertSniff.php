@@ -58,66 +58,89 @@ final class AssertSniff implements Sniff
 
     private const string INDENT_STEP = '    ';
 
-    /** @return list<int|string> */
-    #[Override]
-    public function register(): array
+    /** @param array<int, array<string, mixed>> $tokens */
+    private function checkBlankLineAfter(File $phpcsFile, array $tokens, int $parenClose): void
     {
-        return [T_DOUBLE_COLON];
+        $semicolon = $phpcsFile->findNext(T_SEMICOLON, $parenClose + 1);
+
+        if ($semicolon === false) {
+            return;
+        }
+
+        $next = $phpcsFile->findNext(Tokens::EMPTY_TOKENS, $semicolon + 1, null, true);
+
+        if ($next === false || $this->codeOf($tokens, $next) === T_CLOSE_CURLY_BRACKET) {
+            return;
+        }
+
+        $lineGap = $this->lineOf($tokens, $next) - $this->lineOf($tokens, $semicolon);
+
+        if ($lineGap >= 2) {
+            return;
+        }
+
+        $fix = $phpcsFile->addFixableError(
+            'A Webmozart Assert call must be followed by a blank line.',
+            $semicolon,
+            self::CODE_NO_BLANK_LINE_AFTER,
+        );
+
+        if (! $fix) {
+            return;
+        }
+
+        $phpcsFile->fixer->addNewline($semicolon);
     }
 
-    #[Override]
-    public function process(File $phpcsFile, int $stackPtr): int
-    {
-        /** @var array<int, array<string, mixed>> $tokens */
-        $tokens = $phpcsFile->getTokens();
+    /** @param array<int, array<string, mixed>> $tokens */
+    private function checkMultiLine(
+        File $phpcsFile,
+        array $tokens,
+        int $classStart,
+        int $parenOpen,
+        int $parenClose,
+    ): void {
+        $args = $this->collectArguments($tokens, $parenOpen, $parenClose);
 
-        $classPtr = $phpcsFile->findPrevious(T_WHITESPACE, $stackPtr - 1, null, true);
-
-        if ($classPtr === false || ! $this->isNameToken($this->codeOf($tokens, $classPtr))) {
-            return $stackPtr + 1;
+        if ($args === []) {
+            return;
         }
 
-        $classStart = $classPtr;
-        $calledName = $tokens[$classPtr]['content'];
-        assert(is_string($calledName));
-
-        if (! $this->isWebmozartAssert($phpcsFile, $tokens, $calledName)) {
-            return $stackPtr + 1;
+        if ($this->isMultiLine($tokens, $args, $parenOpen, $parenClose)) {
+            return;
         }
 
-        // Only handle Assert calls that are standalone statements.
-        if (! $this->isStatementStart($phpcsFile, $classStart)) {
-            return $stackPtr + 1;
+        $fix = $phpcsFile->addFixableError(
+            'Webmozart Assert call must be multi-line, with one argument per line.',
+            $parenOpen,
+            self::CODE_NOT_MULTI_LINE,
+        );
+
+        if (! $fix) {
+            return;
         }
 
-        $methodPtr = $phpcsFile->findNext(T_WHITESPACE, $stackPtr + 1, null, true);
+        $indent = $this->getLineIndent($tokens, $classStart);
+        $inner  = $indent . self::INDENT_STEP;
+        $eol    = $phpcsFile->eolChar;
 
-        if ($methodPtr === false || $tokens[$methodPtr]['code'] !== T_STRING) {
-            return $stackPtr + 1;
+        $newContent = '(';
+
+        foreach ($args as [$argStart, $argEnd]) {
+            $newContent .= $eol . $inner . $this->getTokenContent($tokens, $argStart, $argEnd) . ',';
         }
 
-        $parenOpen = $phpcsFile->findNext(T_WHITESPACE, $methodPtr + 1, null, true);
+        $newContent .= $eol . $indent . ')';
 
-        if (
-            $parenOpen === false
-            || $tokens[$parenOpen]['code'] !== T_OPEN_PARENTHESIS
-            || ! isset($tokens[$parenOpen]['parenthesis_closer'])
-        ) {
-            return $stackPtr + 1;
+        $fixer = $phpcsFile->fixer;
+        $fixer->beginChangeset();
+        $fixer->replaceToken($parenOpen, $newContent);
+
+        for ($i = $parenOpen + 1; $i <= $parenClose; ++$i) {
+            $fixer->replaceToken($i, '');
         }
 
-        $parenClose = $tokens[$parenOpen]['parenthesis_closer'];
-        assert(is_int($parenClose));
-
-        $this->checkMultiLine($phpcsFile, $tokens, $classStart, $parenOpen, $parenClose);
-        $this->checkBlankLineAfter($phpcsFile, $tokens, $parenClose);
-
-        return $stackPtr + 1;
-    }
-
-    private function isNameToken(int|string $code): bool
-    {
-        return in_array($code, [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE], true);
+        $fixer->endChangeset();
     }
 
     /** @param array<int, array<string, mixed>> $tokens */
@@ -129,27 +152,50 @@ final class AssertSniff implements Sniff
         return $code;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function lineOf(array $tokens, int $ptr): int
+    /**
+     * Splits the call's top-level arguments into [start, end] token ranges.
+     *
+     * @param array<int, array<string, mixed>> $tokens
+     *
+     * @return list<ArgInfo>
+     */
+    private function collectArguments(array $tokens, int $parenOpen, int $parenClose): array
     {
-        $line = $tokens[$ptr]['line'];
-        assert(is_int($line));
+        $args     = [];
+        $argStart = null;
+        $argEnd   = null;
 
-        return $line;
-    }
+        for ($i = $parenOpen + 1; $i < $parenClose; ++$i) {
+            $code = $this->codeOf($tokens, $i);
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function isWebmozartAssert(File $phpcsFile, array $tokens, string $calledName): bool
-    {
-        $normalized = ltrim($calledName, '\\');
+            if ($code === T_WHITESPACE) {
+                continue;
+            }
 
-        if ($normalized === self::ASSERT_FQN) {
-            return true;
+            if ($code === T_COMMA) {
+                if ($argStart !== null && $argEnd !== null) {
+                    $args[] = [$argStart, $argEnd];
+                }
+
+                $argStart = null;
+                $argEnd   = null;
+
+                continue;
+            }
+
+            // Jump over any nested bracket so its commas don't split arguments.
+            $closer = $this->matchingCloser($tokens, $i);
+
+            $argStart ??= $i;
+            $argEnd     = $closer ?? $i;
+            $i          = $closer ?? $i;
         }
 
-        $alias = $this->findAssertAlias($phpcsFile, $tokens);
+        if ($argStart !== null && $argEnd !== null) {
+            $args[] = [$argStart, $argEnd];
+        }
 
-        return $alias !== null && $normalized === $alias;
+        return $args;
     }
 
     /**
@@ -207,173 +253,39 @@ final class AssertSniff implements Sniff
         return null;
     }
 
-    private function isStatementStart(File $phpcsFile, int $classStart): bool
+    /** @param array<int, array<string, mixed>> $tokens */
+    private function getLineIndent(array $tokens, int $stackPtr): string
     {
-        $prev = $phpcsFile->findPrevious(Tokens::EMPTY_TOKENS, $classStart - 1, null, true);
+        $line  = $this->lineOf($tokens, $stackPtr);
+        $first = $stackPtr;
 
-        if ($prev === false) {
-            return true;
+        while ($first > 0 && $this->lineOf($tokens, $first - 1) === $line) {
+            --$first;
         }
 
-        /** @var array<int, array<string, mixed>> $tokens */
-        $tokens = $phpcsFile->getTokens();
+        if ($this->codeOf($tokens, $first) !== T_WHITESPACE) {
+            return '';
+        }
 
-        return match ($this->codeOf($tokens, $prev)) {
-            T_SEMICOLON,
-            T_OPEN_CURLY_BRACKET,
-            T_CLOSE_CURLY_BRACKET,
-            T_COLON,
-            T_OPEN_TAG => true,
-            default => false,
-        };
+        $content = $tokens[$first]['content'];
+        assert(is_string($content));
+
+        return rtrim($content, "\r\n");
     }
 
     /** @param array<int, array<string, mixed>> $tokens */
-    private function checkMultiLine(
-        File $phpcsFile,
-        array $tokens,
-        int $classStart,
-        int $parenOpen,
-        int $parenClose,
-    ): void {
-        $args = $this->collectArguments($tokens, $parenOpen, $parenClose);
-
-        if ($args === []) {
-            return;
-        }
-
-        if ($this->isMultiLine($tokens, $args, $parenOpen, $parenClose)) {
-            return;
-        }
-
-        $fix = $phpcsFile->addFixableError(
-            'Webmozart Assert call must be multi-line, with one argument per line.',
-            $parenOpen,
-            self::CODE_NOT_MULTI_LINE,
-        );
-
-        if (! $fix) {
-            return;
-        }
-
-        $indent = $this->getLineIndent($tokens, $classStart);
-        $inner  = $indent . self::INDENT_STEP;
-        $eol    = $phpcsFile->eolChar;
-
-        $newContent = '(';
-
-        foreach ($args as [$argStart, $argEnd]) {
-            $newContent .= $eol . $inner . $this->getTokenContent($tokens, $argStart, $argEnd) . ',';
-        }
-
-        $newContent .= $eol . $indent . ')';
-
-        $fixer = $phpcsFile->fixer;
-        $fixer->beginChangeset();
-        $fixer->replaceToken($parenOpen, $newContent);
-
-        for ($i = $parenOpen + 1; $i <= $parenClose; ++$i) {
-            $fixer->replaceToken($i, '');
-        }
-
-        $fixer->endChangeset();
-    }
-
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function checkBlankLineAfter(File $phpcsFile, array $tokens, int $parenClose): void
+    private function getTokenContent(array $tokens, int $start, int $end): string
     {
-        $semicolon = $phpcsFile->findNext(T_SEMICOLON, $parenClose + 1);
+        $content = '';
 
-        if ($semicolon === false) {
-            return;
+        for ($i = $start; $i <= $end; ++$i) {
+            $tokenContent = $tokens[$i]['content'];
+            assert(is_string($tokenContent));
+
+            $content .= $tokenContent;
         }
 
-        $next = $phpcsFile->findNext(Tokens::EMPTY_TOKENS, $semicolon + 1, null, true);
-
-        if ($next === false || $this->codeOf($tokens, $next) === T_CLOSE_CURLY_BRACKET) {
-            return;
-        }
-
-        $lineGap = $this->lineOf($tokens, $next) - $this->lineOf($tokens, $semicolon);
-
-        if ($lineGap >= 2) {
-            return;
-        }
-
-        $fix = $phpcsFile->addFixableError(
-            'A Webmozart Assert call must be followed by a blank line.',
-            $semicolon,
-            self::CODE_NO_BLANK_LINE_AFTER,
-        );
-
-        if (! $fix) {
-            return;
-        }
-
-        $phpcsFile->fixer->addNewline($semicolon);
-    }
-
-    /**
-     * Splits the call's top-level arguments into [start, end] token ranges.
-     *
-     * @param array<int, array<string, mixed>> $tokens
-     *
-     * @return list<ArgInfo>
-     */
-    private function collectArguments(array $tokens, int $parenOpen, int $parenClose): array
-    {
-        $args     = [];
-        $argStart = null;
-        $argEnd   = null;
-
-        for ($i = $parenOpen + 1; $i < $parenClose; ++$i) {
-            $code = $this->codeOf($tokens, $i);
-
-            if ($code === T_WHITESPACE) {
-                continue;
-            }
-
-            if ($code === T_COMMA) {
-                if ($argStart !== null && $argEnd !== null) {
-                    $args[] = [$argStart, $argEnd];
-                }
-
-                $argStart = null;
-                $argEnd   = null;
-
-                continue;
-            }
-
-            // Jump over any nested bracket so its commas don't split arguments.
-            $closer = $this->matchingCloser($tokens, $i);
-
-            $argStart ??= $i;
-            $argEnd     = $closer ?? $i;
-            $i          = $closer ?? $i;
-        }
-
-        if ($argStart !== null && $argEnd !== null) {
-            $args[] = [$argStart, $argEnd];
-        }
-
-        return $args;
-    }
-
-    /**
-     * Returns the matching closer of a nested bracket, or null for any other
-     * token.
-     *
-     * @param array<int, array<string, mixed>> $tokens
-     */
-    private function matchingCloser(array $tokens, int $ptr): int|null
-    {
-        $closer = $tokens[$ptr]['parenthesis_closer']
-            ?? $tokens[$ptr]['bracket_closer']
-            ?? $tokens[$ptr]['scope_closer']
-            ?? null;
-        assert($closer === null || is_int($closer));
-
-        return $closer;
+        return $content;
     }
 
     /**
@@ -418,38 +330,126 @@ final class AssertSniff implements Sniff
         return false;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function getLineIndent(array $tokens, int $stackPtr): string
+    private function isNameToken(int|string $code): bool
     {
-        $line  = $this->lineOf($tokens, $stackPtr);
-        $first = $stackPtr;
+        return in_array($code, [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE], true);
+    }
 
-        while ($first > 0 && $this->lineOf($tokens, $first - 1) === $line) {
-            --$first;
+    private function isStatementStart(File $phpcsFile, int $classStart): bool
+    {
+        $prev = $phpcsFile->findPrevious(Tokens::EMPTY_TOKENS, $classStart - 1, null, true);
+
+        if ($prev === false) {
+            return true;
         }
 
-        if ($this->codeOf($tokens, $first) !== T_WHITESPACE) {
-            return '';
-        }
+        /** @var array<int, array<string, mixed>> $tokens */
+        $tokens = $phpcsFile->getTokens();
 
-        $content = $tokens[$first]['content'];
-        assert(is_string($content));
-
-        return rtrim($content, "\r\n");
+        return match ($this->codeOf($tokens, $prev)) {
+            T_SEMICOLON,
+            T_OPEN_CURLY_BRACKET,
+            T_CLOSE_CURLY_BRACKET,
+            T_COLON,
+            T_OPEN_TAG => true,
+            default => false,
+        };
     }
 
     /** @param array<int, array<string, mixed>> $tokens */
-    private function getTokenContent(array $tokens, int $start, int $end): string
+    private function isWebmozartAssert(File $phpcsFile, array $tokens, string $calledName): bool
     {
-        $content = '';
+        $normalized = ltrim($calledName, '\\');
 
-        for ($i = $start; $i <= $end; ++$i) {
-            $tokenContent = $tokens[$i]['content'];
-            assert(is_string($tokenContent));
-
-            $content .= $tokenContent;
+        if ($normalized === self::ASSERT_FQN) {
+            return true;
         }
 
-        return $content;
+        $alias = $this->findAssertAlias($phpcsFile, $tokens);
+
+        return $alias !== null && $normalized === $alias;
+    }
+
+    /** @param array<int, array<string, mixed>> $tokens */
+    private function lineOf(array $tokens, int $ptr): int
+    {
+        $line = $tokens[$ptr]['line'];
+        assert(is_int($line));
+
+        return $line;
+    }
+
+    /**
+     * Returns the matching closer of a nested bracket, or null for any other
+     * token.
+     *
+     * @param array<int, array<string, mixed>> $tokens
+     */
+    private function matchingCloser(array $tokens, int $ptr): int|null
+    {
+        $closer = $tokens[$ptr]['parenthesis_closer']
+            ?? $tokens[$ptr]['bracket_closer']
+            ?? $tokens[$ptr]['scope_closer']
+            ?? null;
+        assert($closer === null || is_int($closer));
+
+        return $closer;
+    }
+
+    #[Override]
+    public function process(File $phpcsFile, int $stackPtr): int
+    {
+        /** @var array<int, array<string, mixed>> $tokens */
+        $tokens = $phpcsFile->getTokens();
+
+        $classPtr = $phpcsFile->findPrevious(T_WHITESPACE, $stackPtr - 1, null, true);
+
+        if ($classPtr === false || ! $this->isNameToken($this->codeOf($tokens, $classPtr))) {
+            return $stackPtr + 1;
+        }
+
+        $classStart = $classPtr;
+        $calledName = $tokens[$classPtr]['content'];
+        assert(is_string($calledName));
+
+        if (! $this->isWebmozartAssert($phpcsFile, $tokens, $calledName)) {
+            return $stackPtr + 1;
+        }
+
+        // Only handle Assert calls that are standalone statements.
+        if (! $this->isStatementStart($phpcsFile, $classStart)) {
+            return $stackPtr + 1;
+        }
+
+        $methodPtr = $phpcsFile->findNext(T_WHITESPACE, $stackPtr + 1, null, true);
+
+        if ($methodPtr === false || $tokens[$methodPtr]['code'] !== T_STRING) {
+            return $stackPtr + 1;
+        }
+
+        $parenOpen = $phpcsFile->findNext(T_WHITESPACE, $methodPtr + 1, null, true);
+
+        if (
+            $parenOpen === false
+            || $tokens[$parenOpen]['code'] !== T_OPEN_PARENTHESIS
+            || ! isset($tokens[$parenOpen]['parenthesis_closer'])
+        ) {
+            return $stackPtr + 1;
+        }
+
+        $parenClose = $tokens[$parenOpen]['parenthesis_closer'];
+        assert(is_int($parenClose));
+
+        $this->checkMultiLine($phpcsFile, $tokens, $classStart, $parenOpen, $parenClose);
+        $this->checkBlankLineAfter($phpcsFile, $tokens, $parenClose);
+
+        return $stackPtr + 1;
+    }
+
+    /** @return list<int|string> */
+    #[Override]
+    public function register(): array
+    {
+        return [T_DOUBLE_COLON];
     }
 }
