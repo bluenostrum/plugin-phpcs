@@ -8,6 +8,7 @@ enum Status: string
 {
     #[Deprecated]
     case ALPHA = 'alpha';
+
     /** The zebra case. */
     case ZEBRA = 'zebra';
 }

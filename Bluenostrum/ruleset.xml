@@ -9,6 +9,7 @@
     <rule ref="Bluenostrum.Classes.MethodOrder"/>
     <rule ref="Bluenostrum.Classes.AttributeOrder"/>
     <rule ref="Bluenostrum.Enums.EnumCaseOrder"/>
+    <rule ref="Bluenostrum.Enums.EnumCaseSpacing"/>
     <rule ref="Bluenostrum.Enums.EnumCaseUppercase"/>
     <rule ref="Bluenostrum.Enums.EnumValueKebabCase"/>
     <rule ref="Bluenostrum.Webmozart.Assert"/>

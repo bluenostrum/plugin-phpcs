@@ -135,7 +135,7 @@ final class EnumCaseOrderSniff implements Sniff
         }
 
         $eol        = $phpcsFile->eolChar;
-        $newContent = implode($eol, $blocks);
+        $newContent = implode($eol . $eol, $blocks);
 
         $fixer->beginChangeset();
 

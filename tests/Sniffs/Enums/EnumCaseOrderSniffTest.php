@@ -24,6 +24,7 @@ final class EnumCaseOrderSniffTest extends TestCase
     public static function fixerProvider(): iterable
     {
         yield 'wrong order' => ['WrongOrder.inc'];
+        yield 'wrong order with blank lines' => ['WrongOrderSpaced.inc'];
         yield 'with docblock and attribute' => ['WithMeta.inc'];
     }
 

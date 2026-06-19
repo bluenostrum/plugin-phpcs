@@ -7,6 +7,8 @@ namespace Bluenostrum\Tests\Fixture\EnumCaseOrder;
 enum Status: string
 {
     case ACTIVE = 'active';
+
     case DONE = 'done';
+
     case IN_PROGRESS = 'in-progress';
 }
