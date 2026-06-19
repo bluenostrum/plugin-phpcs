@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Bluenostrum\Tests\Sniffs\Enums;
+
+use PHP_CodeSniffer\Config;
+use PHP_CodeSniffer\Files\LocalFile;
+use PHP_CodeSniffer\Ruleset;
+use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\TestCase;
+
+use function count;
+use function dirname;
+
+final class EnumValueKebabCaseSniffTest extends TestCase
+{
+    private const string SNIFF_CODE = 'Bluenostrum.Enums.EnumValueKebabCase';
+
+    private const string FIXTURE_DIR = __DIR__ . '/../../Fixture/EnumValueKebabCase/';
+
+    /**
+     * Returns error source codes for a fixture file.
+     *
+     * @return list<string>
+     */
+    private function getErrorsForFixture(string $fixture): array
+    {
+        $localFile = $this->processFixture($fixture);
+
+        /** @var array<int, array<int, list<array{message: string, source: string}>>> $allErrors */
+        $allErrors = $localFile->getErrors();
+        $sources   = [];
+
+        foreach ($allErrors as $allError) {
+            foreach ($allError as $columnErrors) {
+                foreach ($columnErrors as $columnError) {
+                    $sources[] = $columnError['source'];
+                }
+            }
+        }
+
+        return $sources;
+    }
+
+    private function processFixture(string $fixture): LocalFile
+    {
+        $standardPath = dirname(__DIR__, 3) . '/Bluenostrum';
+
+        $config = new Config([
+            '--standard=' . $standardPath,
+            '--sniffs=' . self::SNIFF_CODE,
+        ]);
+
+        $ruleset = new Ruleset($config);
+
+        $path      = self::FIXTURE_DIR . $fixture;
+        $localFile = new LocalFile($path, $ruleset, $config);
+        $localFile->process();
+
+        return $localFile;
+    }
+
+    #[TestDox('No errors for kebab-case values, and int-backed and pure enums are ignored')]
+    public function testCorrectValuesProduceNoErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('Correct.inc');
+
+        self::assertSame([], $errors);
+    }
+
+    #[TestDox('One error per non-kebab-case string value')]
+    public function testWrongValuesProduceErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('WrongValue.inc');
+
+        self::assertSame(2, count($errors));
+        self::assertContains(self::SNIFF_CODE . '.NotKebabCase', $errors);
+    }
+}
