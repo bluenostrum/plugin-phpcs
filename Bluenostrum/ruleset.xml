@@ -8,6 +8,7 @@
     <!-- Bluenostrum sniffs -->
     <rule ref="Bluenostrum.Classes.MethodOrder"/>
     <rule ref="Bluenostrum.Classes.AttributeOrder"/>
+    <rule ref="Bluenostrum.Webmozart.Assert"/>
 
     <!-- Additional rules -->
     <rule ref="SlevomatCodingStandard.TypeHints.DNFTypeHintFormat"/>
