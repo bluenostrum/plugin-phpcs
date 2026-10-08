@@ -2,33 +2,31 @@
 
 declare(strict_types=1);
 
+use Rector\CodingStyle\Rector\PostInc\PostIncDecToPreIncDecRector;
 use Rector\Config\RectorConfig;
-use Rector\PHPUnit\CodeQuality\Rector\Class_\AddSeeTestAnnotationRector;
-use Rector\Set\ValueObject\LevelSetList;
-use Rector\Set\ValueObject\SetList;
+use Rector\Privatization\Rector\Class_\FinalizeTestCaseClassRector;
+use Rector\TypeDeclaration\Rector\StmtsAwareInterface\DeclareStrictTypesRector;
 
-return static function (RectorConfig $rectorConfig): void {
-    $rectorConfig->paths([
+return RectorConfig::configure()
+    ->withPaths([
         __DIR__ . '/Bluenostrum',
         __DIR__ . '/tests',
-    ]);
-
-    $rectorConfig->skip([
+    ])
+    ->withRootFiles()
+    ->withPhpSets()
+    ->withPreparedSets(
+        deadCode: true,
+        codeQuality: true,
+        codingStyle: true,
+        typeDeclarations: true,
+        privatization: true,
+        naming: true,
+    )
+    ->withRules([
+        DeclareStrictTypesRector::class,
+        PostIncDecToPreIncDecRector::class,
+        FinalizeTestCaseClassRector::class,
+    ])
+    ->withSkip([
         __DIR__ . '/tests/Fixture/*',
-        AddSeeTestAnnotationRector::class,
     ]);
-
-    $rectorConfig->sets([
-        LevelSetList::UP_TO_PHP_85,
-        SetList::CODE_QUALITY,
-        SetList::CODING_STYLE,
-        SetList::TYPE_DECLARATION,
-        SetList::PRIVATIZATION,
-        SetList::INSTANCEOF,
-        SetList::EARLY_RETURN,
-        SetList::DEAD_CODE,
-        SetList::NAMING,
-        SetList::PHP_POLYFILLS,
-        SetList::RECTOR_PRESET,
-    ]);
-};
