@@ -6,6 +6,7 @@
     <rule ref="Doctrine" />
 
     <!-- Bluenostrum sniffs -->
+    <rule ref="Bluenostrum.Attributes.RequireMultiLineArguments"/>
     <rule ref="Bluenostrum.Classes.MethodOrder"/>
     <rule ref="Bluenostrum.Classes.AttributeOrder"/>
     <rule ref="Bluenostrum.Enums.EnumCaseOrder"/>
