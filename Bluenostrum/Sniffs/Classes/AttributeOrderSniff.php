@@ -11,6 +11,7 @@ use PHP_CodeSniffer\Sniffs\Sniff;
 use function assert;
 use function count;
 use function implode;
+use function in_array;
 use function is_int;
 use function is_string;
 use function sprintf;
@@ -20,6 +21,9 @@ use function usort;
 use const T_ATTRIBUTE;
 use const T_ATTRIBUTE_END;
 use const T_COMMA;
+use const T_NAME_FULLY_QUALIFIED;
+use const T_NAME_QUALIFIED;
+use const T_NAME_RELATIVE;
 use const T_NS_SEPARATOR;
 use const T_STRING;
 use const T_WHITESPACE;
@@ -307,6 +311,22 @@ final class AttributeOrderSniff implements Sniff
         return $ptr >= 0 && $tokens[$ptr]['code'] === T_ATTRIBUTE_END;
     }
 
+    /**
+     * PHP 8 tokenizes `ORM\Entity` as a single T_NAME_QUALIFIED token and
+     * `\Foo\Bar` as T_NAME_FULLY_QUALIFIED; PHPCS 4 keeps those tokens
+     * instead of splitting them into T_STRING / T_NS_SEPARATOR.
+     *
+     * @param array<int, array<string, mixed>> $tokens
+     */
+    private function isNameToken(array $tokens, int $ptr): bool
+    {
+        return in_array(
+            $tokens[$ptr]['code'],
+            [T_STRING, T_NS_SEPARATOR, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE],
+            true,
+        );
+    }
+
     #[Override]
     public function process(File $phpcsFile, int $stackPtr): int
     {
@@ -392,10 +412,7 @@ final class AttributeOrderSniff implements Sniff
 
         $name = '';
 
-        while (
-            isset($tokens[$ptr])
-            && ($tokens[$ptr]['code'] === T_STRING || $tokens[$ptr]['code'] === T_NS_SEPARATOR)
-        ) {
+        while (isset($tokens[$ptr]) && $this->isNameToken($tokens, $ptr)) {
             $content = $tokens[$ptr]['content'];
             assert(is_string($content));
 

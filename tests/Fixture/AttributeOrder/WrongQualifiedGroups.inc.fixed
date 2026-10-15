@@ -1,0 +1,11 @@
+<?php
+
+declare(strict_types=1);
+
+use Doctrine\ORM\Mapping as ORM;
+
+#[ORM\Entity]
+#[ORM\Table(name: 'cars')]
+final class WrongQualifiedGroups
+{
+}

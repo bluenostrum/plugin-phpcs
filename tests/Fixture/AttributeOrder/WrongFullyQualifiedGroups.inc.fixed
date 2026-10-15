@@ -1,0 +1,11 @@
+<?php
+
+declare(strict_types=1);
+
+#[\Doctrine\ORM\Mapping\Entity]
+#[\Doctrine\ORM\Mapping\Table(name: 'cars')]
+#[Alpha]
+#[Attribute\Beta]
+final class WrongFullyQualifiedGroups
+{
+}

@@ -13,6 +13,10 @@ use PHPUnit\Framework\TestCase;
 
 use function dirname;
 use function file_get_contents;
+use function file_put_contents;
+use function sys_get_temp_dir;
+use function tempnam;
+use function unlink;
 
 final class AttributeOrderSniffTest extends TestCase
 {
@@ -29,6 +33,9 @@ final class AttributeOrderSniffTest extends TestCase
         yield 'wrong property attributes' => ['WrongPropertyAttributes.inc'];
         yield 'wrong parameter attributes' => ['WrongParameterAttributes.inc'];
         yield 'wrong class attributes' => ['WrongClassAttributes.inc'];
+        yield 'wrong qualified groups' => ['WrongQualifiedGroups.inc'];
+        yield 'wrong fully-qualified groups' => ['WrongFullyQualifiedGroups.inc'];
+        yield 'wrong qualified intra-group' => ['WrongQualifiedIntraGroup.inc'];
     }
 
     /**
@@ -61,6 +68,11 @@ final class AttributeOrderSniffTest extends TestCase
 
     private function processFixture(string $fixture): LocalFile
     {
+        return $this->processPath(self::FIXTURE_DIR . $fixture);
+    }
+
+    private function processPath(string $path): LocalFile
+    {
         $standardPath = dirname(__DIR__, 3) . '/Bluenostrum';
 
         $config = new Config([
@@ -70,7 +82,6 @@ final class AttributeOrderSniffTest extends TestCase
 
         $ruleset = new Ruleset($config);
 
-        $path      = self::FIXTURE_DIR . $fixture;
         $localFile = new LocalFile($path, $ruleset, $config);
         $localFile->process();
 
@@ -117,6 +128,37 @@ final class AttributeOrderSniffTest extends TestCase
         self::assertSame([], $errors);
     }
 
+    #[TestDox('No errors for a qualified attribute whose arguments hold several bare class-constant references')]
+    public function testCorrectQualifiedWithConstantArgumentsProducesNoErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('CorrectQualifiedWithConstantArguments.inc');
+
+        self::assertSame([], $errors);
+    }
+
+    #[DataProvider('fixerProvider')]
+    #[TestDox('Fixer converges in one pass for $_dataName')]
+    public function testFixerConvergesInOnePass(string $fixture): void
+    {
+        $localFile = $this->processFixture($fixture);
+
+        $localFile->fixer->fixFile();
+
+        $tempPath = tempnam(sys_get_temp_dir(), 'phpcs-rules-');
+        self::assertNotFalse($tempPath);
+
+        try {
+            file_put_contents($tempPath, $localFile->fixer->getContents());
+
+            $secondPass = $this->processPath($tempPath);
+
+            self::assertSame(0, $secondPass->getErrorCount());
+            self::assertSame(0, $secondPass->getFixableCount());
+        } finally {
+            unlink($tempPath);
+        }
+    }
+
     #[DataProvider('fixerProvider')]
     #[TestDox('Fixer produces expected output for $_dataName')]
     public function testFixerProducesExpectedOutput(string $fixture): void
@@ -146,6 +188,20 @@ final class AttributeOrderSniffTest extends TestCase
         $errors = $this->getErrorsForFixture('WrongClassAttributes.inc');
 
         self::assertNotSame([], $errors);
+    }
+
+    #[TestDox('Fully-qualified attribute groups sort by their full name')]
+    public function testWrongFullyQualifiedGroupsProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('WrongFullyQualifiedGroups.inc');
+
+        self::assertSame(
+            [
+                'Attribute #[\\Doctrine\\ORM\\Mapping\\Table] is out of order. '
+                . 'Expected #[\\Doctrine\\ORM\\Mapping\\Entity] at this position.',
+            ],
+            $errors,
+        );
     }
 
     #[TestDox('Error when attribute groups with arguments are not alphabetical')]
@@ -186,5 +242,27 @@ final class AttributeOrderSniffTest extends TestCase
         $errors = $this->getErrorsForFixture('WrongPropertyAttributes.inc');
 
         self::assertNotSame([], $errors);
+    }
+
+    #[TestDox('Error when qualified attribute groups are not alphabetical')]
+    public function testWrongQualifiedGroupsProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('WrongQualifiedGroups.inc');
+
+        self::assertSame(
+            ['Attribute #[ORM\\Table] is out of order. Expected #[ORM\\Entity] at this position.'],
+            $errors,
+        );
+    }
+
+    #[TestDox('Error when qualified intra-group attributes are not alphabetical')]
+    public function testWrongQualifiedIntraGroupProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('WrongQualifiedIntraGroup.inc');
+
+        self::assertSame(
+            ['Attribute ORM\\JoinColumn is out of order. Expected ORM\\Column at this position.'],
+            $errors,
+        );
     }
 }
