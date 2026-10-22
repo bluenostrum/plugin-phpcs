@@ -10,7 +10,7 @@
         }
     ],
     "require": {
-        "php": "^8.5",
+        "php": "^8.5.12",
         "doctrine/coding-standard": "^14.0",
         "squizlabs/php_codesniffer": "^4.0"
     },
