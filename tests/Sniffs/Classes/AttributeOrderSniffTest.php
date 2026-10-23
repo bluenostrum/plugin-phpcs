@@ -144,7 +144,7 @@ final class AttributeOrderSniffTest extends TestCase
 
         $localFile->fixer->fixFile();
 
-        $tempPath = tempnam(sys_get_temp_dir(), 'phpcs-rules-');
+        $tempPath = tempnam(sys_get_temp_dir(), 'plugin-phpcs-');
         self::assertNotFalse($tempPath);
 
         try {

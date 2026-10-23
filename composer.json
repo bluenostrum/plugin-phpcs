@@ -1,5 +1,5 @@
 {
-    "name": "bluenostrum/phpcs-rules",
+    "name": "bluenostrum/plugin-phpcs",
     "description": "Custom PHP_CodeSniffer rules for bluenostrum architecture enforcement",
     "license": "proprietary",
     "type": "phpcodesniffer-standard",
