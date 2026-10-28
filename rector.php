@@ -23,8 +23,6 @@ return RectorConfig::configure()
         naming: true,
     )
     ->withRules([
-        DeclareStrictTypesRector::class,
-        PostIncDecToPreIncDecRector::class,
         FinalizeTestCaseClassRector::class,
     ])
     ->withSkip([
