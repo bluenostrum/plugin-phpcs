@@ -1,0 +1,63 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(composer audit:*)",
+      "Bash(composer dev:fix:*)",
+      "Bash(composer dev:lint:*)",
+      "Bash(composer dev:phpcbf:*)",
+      "Bash(composer dev:phpcs:*)",
+      "Bash(composer dev:phpstan:*)",
+      "Bash(composer dev:phpunit:*)",
+      "Bash(composer dev:psalm:*)",
+      "Bash(composer dev:rector:*)",
+      "Bash(composer dev:test:*)",
+      "Bash(composer install:*)",
+      "Bash(composer outdated:*)",
+      "Bash(composer show:*)",
+      "Bash(composer validate:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh release view:*)",
+      "Bash(git add:*)",
+      "Bash(git branch:*)",
+      "Bash(git checkout:*)",
+      "Bash(git commit:*)",
+      "Bash(git diff:*)",
+      "Bash(git fetch origin:*)",
+      "Bash(git log:*)",
+      "Bash(git push -u origin:*)",
+      "Bash(git show:*)",
+      "Bash(git status:*)",
+      "Bash(grep:*)",
+      "Bash(ls:*)",
+      "Bash(vendor/bin/phpunit:*)",
+      "Edit",
+      "Glob",
+      "Grep",
+      "Read",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:hub.docker.com)",
+      "WebFetch(domain:packagist.org)",
+      "WebFetch(domain:www.php.net)",
+      "Write"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git reset --hard:*)"
+    ]
+  },
+  "extraKnownMarketplaces": {
+    "bluenostrum": {
+      "source": {
+        "source": "github",
+        "repo": "bluenostrum/plugin-claude"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "core@bluenostrum": true,
+    "php@bluenostrum": true
+  }
+}
