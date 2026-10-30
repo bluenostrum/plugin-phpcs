@@ -23,9 +23,9 @@ final class EnumValueSnakeCaseSniffTest extends TestCase
     private const string FIXTURE_DIR = __DIR__ . '/../../Fixture/EnumValueSnakeCase/';
 
     /**
-     * Returns error source codes for a fixture file.
+     * Returns the source code and message of every error for a fixture file.
      *
-     * @return list<string>
+     * @return list<array{source: string, message: string}>
      */
     private function getErrorsForFixture(string $fixture): array
     {
@@ -33,17 +33,17 @@ final class EnumValueSnakeCaseSniffTest extends TestCase
 
         /** @var array<int, array<int, list<array{message: string, source: string}>>> $allErrors */
         $allErrors = $localFile->getErrors();
-        $sources   = [];
+        $errors    = [];
 
         foreach ($allErrors as $allError) {
             foreach ($allError as $columnErrors) {
                 foreach ($columnErrors as $columnError) {
-                    $sources[] = $columnError['source'];
+                    $errors[] = ['source' => $columnError['source'], 'message' => $columnError['message']];
                 }
             }
         }
 
-        return $sources;
+        return $errors;
     }
 
     private function processFixture(string $fixture): LocalFile
@@ -64,6 +64,12 @@ final class EnumValueSnakeCaseSniffTest extends TestCase
         return $localFile;
     }
 
+    #[TestDox('A case without a value is skipped')]
+    public function testCaseWithoutValueProducesNoErrors(): void
+    {
+        Assert::assertSame([], $this->getErrorsForFixture('CaseWithoutValue.inc'));
+    }
+
     #[TestDox('No errors for snake_case values, and int-backed and pure enums are ignored')]
     public function testCorrectValuesProduceNoErrors(): void
     {
@@ -72,12 +78,34 @@ final class EnumValueSnakeCaseSniffTest extends TestCase
         Assert::assertSame([], $errors);
     }
 
+    #[TestDox('An enum without a body is skipped')]
+    public function testUnfinishedEnumIsSkipped(): void
+    {
+        Assert::assertSame(
+            [
+                [
+                    'source'  => self::SNIFF_CODE . '.NotSnakeCase',
+                    'message' => 'Enum string value "Active" must be snake_case.',
+                ],
+            ],
+            $this->getErrorsForFixture('UnfinishedEnum.inc'),
+        );
+    }
+
     #[TestDox('One error per non-snake_case string value')]
     public function testWrongValuesProduceErrors(): void
     {
-        $errors = $this->getErrorsForFixture('WrongValue.inc');
+        $source = self::SNIFF_CODE . '.NotSnakeCase';
 
-        Assert::assertCount(2, $errors);
-        Assert::assertContains(self::SNIFF_CODE . '.NotSnakeCase', $errors);
+        Assert::assertSame(
+            [
+                ['source' => $source, 'message' => 'Enum string value "Active" must be snake_case.'],
+                ['source' => $source, 'message' => 'Enum string value "in-progress" must be snake_case.'],
+                ['source' => $source, 'message' => 'Enum string value "trailing_" must be snake_case.'],
+                ['source' => $source, 'message' => 'Enum string value "Unspaced" must be snake_case.'],
+                ['source' => $source, 'message' => 'Enum string value "First" must be snake_case.'],
+            ],
+            $this->getErrorsForFixture('WrongValue.inc'),
+        );
     }
 }

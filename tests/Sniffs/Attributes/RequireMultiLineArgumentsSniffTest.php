@@ -6,6 +6,7 @@ namespace Bluenostrum\Tests\Sniffs\Attributes;
 
 use Bluenostrum\Sniffs\Attributes\RequireMultiLineArgumentsSniff;
 use PHP_CodeSniffer\Config;
+use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
 use PHPUnit\Framework\Assert;
@@ -13,10 +14,15 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 use function dirname;
 use function file_get_contents;
+use function str_replace;
 use function str_starts_with;
+
+use const T_ATTRIBUTE;
+use const T_CLOSE_PARENTHESIS;
 
 #[CoversClass(RequireMultiLineArgumentsSniff::class)]
 final class RequireMultiLineArgumentsSniffTest extends TestCase
@@ -31,6 +37,10 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
         yield 'single-line attributes' => ['SingleLine.inc'];
         yield 'partially multi-line attributes' => ['PartialMultiLine.inc'];
         yield 'intra-group attribute' => ['IntraGroup.inc'];
+        yield 'attribute on the opening tag line' => ['FirstLine.inc'];
+        yield 'several attributes in one group' => ['MultipleInGroup.inc'];
+        yield 'nested call with its own arguments' => ['NestedCall.inc'];
+        yield 'multi-line arguments shifted deeper and shallower' => ['Reindent.inc'];
     }
 
     /**
@@ -85,6 +95,34 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
         Assert::assertSame([], $this->getErrorsForFixture('Correct.inc'));
     }
 
+    #[TestDox('A fix that collides with another change in the same pass is discarded whole')]
+    public function testFixCollidingWithAnotherChangeIsDiscarded(): void
+    {
+        $localFile = $this->processFixture('IntraGroup.inc');
+        $fixer     = $localFile->fixer;
+
+        $attribute = $localFile->findNext(T_ATTRIBUTE, 0);
+        Assert::assertIsInt($attribute);
+
+        $closer = $localFile->findNext(T_CLOSE_PARENTHESIS, $attribute);
+        Assert::assertIsInt($closer);
+
+        $fixer->enabled = true;
+        $fixer->replaceToken($closer, ' )');
+
+        new ReflectionProperty(File::class, 'activeListener')->setValue($localFile, RequireMultiLineArgumentsSniff::class);
+
+        new RequireMultiLineArgumentsSniff()->process($localFile, $attribute);
+
+        $expected = str_replace(
+            'max: 20)',
+            'max: 20 )',
+            (string) file_get_contents(self::FIXTURE_DIR . 'IntraGroup.inc'),
+        );
+
+        Assert::assertSame($expected, $fixer->getContents());
+    }
+
     #[DataProvider('fixerProvider')]
     #[TestDox('Fixed output passes the sniff without further errors')]
     public function testFixedOutputIsClean(string $fixture): void
@@ -115,6 +153,34 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
         Assert::assertSame(self::SNIFF_CODE . '.MultiLineRequired', $errors[0]['source']);
     }
 
+    #[TestDox('Several attributes of one group are each checked')]
+    public function testMultipleInGroupProducesErrorPerAttribute(): void
+    {
+        $errors = $this->getErrorsForFixture('MultipleInGroup.inc');
+
+        Assert::assertCount(2, $errors);
+        Assert::assertSame(
+            'Attribute Assert\\Length has 2 arguments and must be written with one argument per line.',
+            $errors[0]['message'],
+        );
+        Assert::assertSame(
+            'Attribute Assert\\Range has 2 arguments and must be written with one argument per line.',
+            $errors[1]['message'],
+        );
+    }
+
+    #[TestDox('Commas inside a nested call do not split the argument')]
+    public function testNestedCallCountsAsOneArgument(): void
+    {
+        $errors = $this->getErrorsForFixture('NestedCall.inc');
+
+        Assert::assertCount(1, $errors);
+        Assert::assertSame(
+            'Attribute Assert\\Callback has 2 arguments and must be written with one argument per line.',
+            $errors[0]['message'],
+        );
+    }
+
     #[TestDox('Error code OneArgumentPerLine for partially multi-line attributes')]
     public function testPartialMultiLineProducesError(): void
     {
@@ -125,6 +191,20 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
         foreach ($errors as $error) {
             Assert::assertSame(self::SNIFF_CODE . '.OneArgumentPerLine', $error['source']);
         }
+
+        Assert::assertSame(
+            'Attribute Assert\\Length has 2 arguments; each argument and the closing parenthesis '
+                . 'must start on its own line.',
+            $errors[0]['message'],
+        );
+    }
+
+    #[TestDox('Checking a file without fixing it leaves its content untouched')]
+    public function testReportingLeavesContentUntouched(): void
+    {
+        $localFile = $this->processFixture('SingleLine.inc');
+
+        Assert::assertSame(file_get_contents(self::FIXTURE_DIR . 'SingleLine.inc'), $localFile->fixer->getContents());
     }
 
     #[TestDox('Error code MultiLineRequired for single-line attributes')]

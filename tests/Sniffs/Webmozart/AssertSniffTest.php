@@ -16,6 +16,8 @@ use PHPUnit\Framework\TestCase;
 
 use function dirname;
 use function file_get_contents;
+use function strlen;
+use function substr;
 
 #[CoversClass(AssertSniff::class)]
 final class AssertSniffTest extends TestCase
@@ -30,6 +32,33 @@ final class AssertSniffTest extends TestCase
         yield 'wrong single line' => ['WrongSingleLine.inc'];
         yield 'wrong missing blank line' => ['WrongMissingBlankLine.inc'];
         yield 'wrong both' => ['WrongBoth.inc'];
+        yield 'arguments spanning several tokens and nested commas' => ['WrongComplexArguments.inc'];
+        yield 'partially multi-line calls' => ['WrongPartialMultiLine.inc'];
+        yield 'call on the open tag line' => ['OpenTagLine.inc'];
+    }
+
+    /**
+     * Returns every error raised for a fixture file as "line:code", in file order.
+     *
+     * @return list<string>
+     */
+    private function getErrorLinesForFixture(string $fixture): array
+    {
+        $localFile = $this->processFixture($fixture);
+
+        /** @var array<int, array<int, list<array{message: string, source: string}>>> $allErrors */
+        $allErrors = $localFile->getErrors();
+        $lines     = [];
+
+        foreach ($allErrors as $line => $allError) {
+            foreach ($allError as $columnErrors) {
+                foreach ($columnErrors as $columnError) {
+                    $lines[] = $line . ':' . substr($columnError['source'], strlen(self::SNIFF_CODE) + 1);
+                }
+            }
+        }
+
+        return $lines;
     }
 
     /**
@@ -56,13 +85,14 @@ final class AssertSniffTest extends TestCase
         return $sources;
     }
 
-    private function processFixture(string $fixture): LocalFile
+    private function processFixture(string $fixture, string $sniffs = self::SNIFF_CODE, string $tabWidth = '4'): LocalFile
     {
         $standardPath = dirname(__DIR__, 3) . '/Bluenostrum';
 
         $config = new Config([
-            '--standard=' . $standardPath,
-            '--sniffs=' . self::SNIFF_CODE,
+            '--standard=' . $standardPath . ',Generic',
+            '--sniffs=' . $sniffs,
+            '--tab-width=' . $tabWidth,
         ]);
 
         $ruleset = new Ruleset($config);
@@ -74,6 +104,12 @@ final class AssertSniffTest extends TestCase
         return $localFile;
     }
 
+    #[TestDox('Calls through the alias of an aliased import are checked, calls under the original short name are not')]
+    public function testAliasedImportChecksOnlyTheAlias(): void
+    {
+        Assert::assertSame(['13:NotMultiLine'], $this->getErrorLinesForFixture('AliasedImport.inc'));
+    }
+
     #[TestDox('Both errors when a call is single line and lacks a blank line')]
     public function testBothViolationsProduceBothErrors(): void
     {
@@ -81,6 +117,22 @@ final class AssertSniffTest extends TestCase
 
         Assert::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
         Assert::assertContains(self::SNIFF_CODE . '.NoBlankLineAfter', $errors);
+    }
+
+    #[TestDox('A conflicting fix by another sniff rolls the whole call rewrite back to the next loop')]
+    public function testConflictingFixIsAppliedAtomically(): void
+    {
+        $localFile = $this->processFixture(
+            'TabConflict.inc',
+            self::SNIFF_CODE . ',Generic.WhiteSpace.DisallowTabIndent',
+        );
+
+        $localFile->fixer->fixFile();
+
+        Assert::assertSame(
+            file_get_contents(self::FIXTURE_DIR . 'TabConflict.inc.fixed'),
+            $localFile->fixer->getContents(),
+        );
     }
 
     #[TestDox('No errors for a correctly formatted call')]
@@ -106,12 +158,22 @@ final class AssertSniffTest extends TestCase
         Assert::assertSame($expected, $result);
     }
 
-    #[TestDox('Error for a fully qualified Webmozart Assert call')]
+    #[TestDox('Errors for a fully qualified Webmozart Assert call, not for an unimported short name')]
     public function testFullyQualifiedProducesError(): void
     {
-        $errors = $this->getErrorsForFixture('FullyQualified.inc');
+        Assert::assertSame(
+            [
+                '11:NotMultiLine',
+                '11:NoBlankLineAfter',
+            ],
+            $this->getErrorLinesForFixture('FullyQualified.inc'),
+        );
+    }
 
-        Assert::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
+    #[TestDox('An import with a leading backslash is recognised')]
+    public function testLeadingBackslashImportIsRecognised(): void
+    {
+        Assert::assertSame(['13:NotMultiLine'], $this->getErrorLinesForFixture('LeadingBackslashImport.inc'));
     }
 
     #[TestDox('Error when a call is not followed by a blank line')]
@@ -122,6 +184,12 @@ final class AssertSniffTest extends TestCase
         Assert::assertContains(self::SNIFF_CODE . '.NoBlankLineAfter', $errors);
     }
 
+    #[TestDox('An import statement naming several classes is recognised by its first name')]
+    public function testMultipleImportsAreRecognised(): void
+    {
+        Assert::assertSame(['14:NotMultiLine'], $this->getErrorLinesForFixture('MultipleImports.inc'));
+    }
+
     #[TestDox('No errors for an Assert class that is not Webmozart')]
     public function testNonWebmozartAssertProducesNoErrors(): void
     {
@@ -130,11 +198,66 @@ final class AssertSniffTest extends TestCase
         Assert::assertSame([], $errors);
     }
 
+    #[TestDox('Every partially multi-line call is reported')]
+    public function testPartialMultiLineCallsProduceErrors(): void
+    {
+        Assert::assertSame(
+            [
+                '13:NotMultiLine',
+                '17:NotMultiLine',
+                '21:NotMultiLine',
+                '25:NotMultiLine',
+            ],
+            $this->getErrorLinesForFixture('WrongPartialMultiLine.inc'),
+        );
+    }
+
+    #[TestDox('Reporting without fixing leaves the file content untouched')]
+    public function testReportingDoesNotChangeContent(): void
+    {
+        $localFile = $this->processFixture('WrongBoth.inc');
+
+        Assert::assertSame(0, $localFile->fixer->getFixCount());
+        Assert::assertSame(file_get_contents(self::FIXTURE_DIR . 'WrongBoth.inc'), $localFile->fixer->getContents());
+    }
+
     #[TestDox('Error when a call is written on a single line')]
     public function testSingleLineProducesError(): void
     {
         $errors = $this->getErrorsForFixture('WrongSingleLine.inc');
 
         Assert::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
+    }
+
+    #[TestDox('Only Assert calls that start a statement and call a named method are checked')]
+    public function testStatementPositions(): void
+    {
+        Assert::assertSame(
+            [
+                '13:NotMultiLine',
+                '17:NotMultiLine',
+                '21:NotMultiLine',
+            ],
+            $this->getErrorLinesForFixture('StatementPositions.inc'),
+        );
+    }
+
+    #[TestDox("Without tab expansion the arguments keep the call's own tab indentation plus one indent step")]
+    public function testTabIndentationIsKept(): void
+    {
+        $localFile = $this->processFixture('TabIndented.inc', tabWidth: '0');
+
+        $localFile->fixer->fixFile();
+
+        Assert::assertSame(
+            file_get_contents(self::FIXTURE_DIR . 'TabIndented.inc.fixed'),
+            $localFile->fixer->getContents(),
+        );
+    }
+
+    #[TestDox('An import without a terminating semicolon is ignored')]
+    public function testUnterminatedImportIsIgnored(): void
+    {
+        Assert::assertSame([], $this->getErrorLinesForFixture('UnterminatedImport.inc'));
     }
 }

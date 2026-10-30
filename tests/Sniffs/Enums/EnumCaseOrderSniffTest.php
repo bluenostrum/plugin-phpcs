@@ -6,6 +6,7 @@ namespace Bluenostrum\Tests\Sniffs\Enums;
 
 use Bluenostrum\Sniffs\Enums\EnumCaseOrderSniff;
 use PHP_CodeSniffer\Config;
+use PHP_CodeSniffer\Files\DummyFile;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
 use PHPUnit\Framework\Assert;
@@ -16,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 
 use function dirname;
 use function file_get_contents;
+use function str_replace;
 
 #[CoversClass(EnumCaseOrderSniff::class)]
 final class EnumCaseOrderSniffTest extends TestCase
@@ -74,6 +76,14 @@ final class EnumCaseOrderSniffTest extends TestCase
         return $localFile;
     }
 
+    #[TestDox('Error for a case directly after the opening brace')]
+    public function testCaseAfterOpeningBraceProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('CaseAfterOpeningBrace.inc');
+
+        Assert::assertSame([self::SNIFF_CODE . '.IncorrectCaseOrder'], $errors);
+    }
+
     #[TestDox('No errors for cases already in alphabetical order')]
     public function testCorrectOrderProducesNoErrors(): void
     {
@@ -95,6 +105,34 @@ final class EnumCaseOrderSniffTest extends TestCase
         $expected     = file_get_contents($expectedPath);
 
         Assert::assertSame($expected, $result);
+    }
+
+    #[TestDox('Fixer reorders atomically when another fixer already changed tokens in the case region')]
+    public function testFixerWaitsForConflictingLineEndingFix(): void
+    {
+        $config = new Config([
+            '--standard=' . dirname(__DIR__, 3) . '/Bluenostrum',
+            '--sniffs=' . self::SNIFF_CODE . ',Generic.Files.LineEndings',
+        ]);
+
+        $content   = str_replace("\n", "\r\n", (string) file_get_contents(self::FIXTURE_DIR . 'WrongOrderSpaced.inc'));
+        $dummyFile = new DummyFile($content, new Ruleset($config), $config);
+        $dummyFile->process();
+
+        $dummyFile->fixer->fixFile();
+
+        Assert::assertSame(
+            file_get_contents(self::FIXTURE_DIR . 'WrongOrderSpaced.inc.fixed'),
+            $dummyFile->fixer->getContents(),
+        );
+    }
+
+    #[TestDox('Reporting without fixing leaves the file untouched')]
+    public function testReportingLeavesFileUntouched(): void
+    {
+        $localFile = $this->processFixture('WrongOrder.inc');
+
+        Assert::assertSame(file_get_contents(self::FIXTURE_DIR . 'WrongOrder.inc'), $localFile->fixer->getContents());
     }
 
     #[TestDox('No errors for an enum with a single case')]

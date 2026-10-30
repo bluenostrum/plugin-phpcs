@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Tests\Sniffs\Classes;
 
+use Bluenostrum\Sniffs\Attributes\RequireMultiLineArgumentsSniff;
 use Bluenostrum\Sniffs\Classes\AttributeOrderSniff;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
@@ -29,6 +30,47 @@ final class AttributeOrderSniffTest extends TestCase
     private const string FIXTURE_DIR = __DIR__ . '/../../Fixture/AttributeOrder/';
 
     /** @return iterable<string, array{string}> */
+    public static function conflictProvider(): iterable
+    {
+        yield 'attribute groups' => ['WrongGroupsWithMultiLineArguments.inc'];
+        yield 'attribute group' => ['WrongIntraGroupWithMultiLineArguments.inc'];
+    }
+
+    /** @return iterable<string, array{string, list<string>}> */
+    public static function errorProvider(): iterable
+    {
+        yield 'groups with arguments' => [
+            'WrongGroupsWithArguments.inc',
+            ['Attribute #[TestDox] is out of order. Expected #[CoversClass] at this position.'],
+        ];
+
+        yield 'multiple groups' => [
+            'WrongMultipleGroups.inc',
+            ['Attribute #[Gamma] is out of order. Expected #[Alpha] at this position.'],
+        ];
+
+        yield 'adjacent groups' => [
+            'WrongAdjacentGroups.inc',
+            ['Attribute #[Gamma] is out of order. Expected #[Alpha] at this position.'],
+        ];
+
+        yield 'intra-group' => [
+            'WrongIntraGroup.inc',
+            ['Attribute Gamma is out of order. Expected Alpha at this position.'],
+        ];
+
+        yield 'intra-group in sorted groups' => [
+            'WrongIntraGroupInSortedGroups.inc',
+            ['Attribute Gamma is out of order. Expected Beta at this position.'],
+        ];
+
+        yield 'namespace-relative groups' => [
+            'WrongRelativeGroups.inc',
+            ['Attribute #[namespace\\Beta] is out of order. Expected #[namespace\\Alpha] at this position.'],
+        ];
+    }
+
+    /** @return iterable<string, array{string}> */
     public static function fixerProvider(): iterable
     {
         yield 'wrong multiple groups' => ['WrongMultipleGroups.inc'];
@@ -40,6 +82,9 @@ final class AttributeOrderSniffTest extends TestCase
         yield 'wrong qualified groups' => ['WrongQualifiedGroups.inc'];
         yield 'wrong fully-qualified groups' => ['WrongFullyQualifiedGroups.inc'];
         yield 'wrong qualified intra-group' => ['WrongQualifiedIntraGroup.inc'];
+        yield 'wrong adjacent groups' => ['WrongAdjacentGroups.inc'];
+        yield 'wrong intra-group in sorted groups' => ['WrongIntraGroupInSortedGroups.inc'];
+        yield 'wrong namespace-relative groups' => ['WrongRelativeGroups.inc'];
     }
 
     /**
@@ -163,6 +208,33 @@ final class AttributeOrderSniffTest extends TestCase
         }
     }
 
+    #[DataProvider('conflictProvider')]
+    #[TestDox('Fixer waits for another sniff that rewrote the same $_dataName in the pass')]
+    public function testFixerDefersToAnotherSniffInTheSamePass(string $fixture): void
+    {
+        $config = new Config([
+            '--standard=' . dirname(__DIR__, 3) . '/Bluenostrum',
+            '--sniffs=Bluenostrum.Attributes.RequireMultiLineArguments,' . self::SNIFF_CODE,
+        ]);
+
+        $ruleset = new Ruleset($config);
+
+        $ruleset->sniffs = [
+            RequireMultiLineArgumentsSniff::class => $ruleset->sniffs[RequireMultiLineArgumentsSniff::class],
+            AttributeOrderSniff::class            => $ruleset->sniffs[AttributeOrderSniff::class],
+        ];
+        $ruleset->populateTokenListeners();
+
+        $localFile = new LocalFile(self::FIXTURE_DIR . $fixture, $ruleset, $config);
+        $localFile->process();
+        $localFile->fixer->fixFile();
+
+        Assert::assertSame(
+            file_get_contents(self::FIXTURE_DIR . $fixture . '.fixed'),
+            $localFile->fixer->getContents(),
+        );
+    }
+
     #[DataProvider('fixerProvider')]
     #[TestDox('Fixer produces expected output for $_dataName')]
     public function testFixerProducesExpectedOutput(string $fixture): void
@@ -176,6 +248,23 @@ final class AttributeOrderSniffTest extends TestCase
         $expected     = file_get_contents($expectedPath);
 
         Assert::assertSame($expected, $result);
+    }
+
+    #[DataProvider('fixerProvider')]
+    #[TestDox('Reporting alone leaves $_dataName untouched')]
+    public function testReportingLeavesContentUntouched(string $fixture): void
+    {
+        $localFile = $this->processFixture($fixture);
+
+        Assert::assertSame(file_get_contents(self::FIXTURE_DIR . $fixture), $localFile->fixer->getContents());
+    }
+
+    /** @param list<string> $expected */
+    #[DataProvider('errorProvider')]
+    #[TestDox('Reports exactly the expected errors for $_dataName')]
+    public function testReportsExpectedErrors(string $fixture, array $expected): void
+    {
+        Assert::assertSame($expected, $this->getErrorsForFixture($fixture));
     }
 
     #[TestDox('No errors for a single attribute')]

@@ -23,27 +23,39 @@ final class EnumCaseUppercaseSniffTest extends TestCase
     private const string FIXTURE_DIR = __DIR__ . '/../../Fixture/EnumCaseUppercase/';
 
     /**
+     * Returns one field of every error raised for a fixture file, in file order.
+     *
+     * @param 'message'|'source' $field
+     *
+     * @return list<string>
+     */
+    private function collectErrors(string $fixture, string $field): array
+    {
+        $localFile = $this->processFixture($fixture);
+
+        /** @var array<int, array<int, list<array{message: string, source: string}>>> $allErrors */
+        $allErrors = $localFile->getErrors();
+        $values    = [];
+
+        foreach ($allErrors as $allError) {
+            foreach ($allError as $columnErrors) {
+                foreach ($columnErrors as $columnError) {
+                    $values[] = $columnError[$field];
+                }
+            }
+        }
+
+        return $values;
+    }
+
+    /**
      * Returns error source codes for a fixture file.
      *
      * @return list<string>
      */
     private function getErrorsForFixture(string $fixture): array
     {
-        $localFile = $this->processFixture($fixture);
-
-        /** @var array<int, array<int, list<array{message: string, source: string}>>> $allErrors */
-        $allErrors = $localFile->getErrors();
-        $sources   = [];
-
-        foreach ($allErrors as $allError) {
-            foreach ($allError as $columnErrors) {
-                foreach ($columnErrors as $columnError) {
-                    $sources[] = $columnError['source'];
-                }
-            }
-        }
-
-        return $sources;
+        return $this->collectErrors($fixture, 'source');
     }
 
     private function processFixture(string $fixture): LocalFile
@@ -62,6 +74,19 @@ final class EnumCaseUppercaseSniffTest extends TestCase
         $localFile->process();
 
         return $localFile;
+    }
+
+    #[TestDox('Every non-uppercase case of a single-line enum is reported, including the first and those after a valid case')]
+    public function testCompactEnumReportsEveryWrongCase(): void
+    {
+        Assert::assertSame(
+            [
+                'Enum case "low" must be UPPERCASE.',
+                'Enum case "medium" must be UPPERCASE.',
+                'Enum case "myVALUE" must be UPPERCASE.',
+            ],
+            $this->collectErrors('Compact.inc', 'message'),
+        );
     }
 
     #[TestDox('No errors for UPPERCASE cases in pure and backed enums')]

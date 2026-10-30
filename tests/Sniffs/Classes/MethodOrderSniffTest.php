@@ -6,6 +6,7 @@ namespace Bluenostrum\Tests\Sniffs\Classes;
 
 use Bluenostrum\Sniffs\Classes\MethodOrderSniff;
 use PHP_CodeSniffer\Config;
+use PHP_CodeSniffer\Files\DummyFile;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
 use PHPUnit\Framework\Assert;
@@ -16,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 
 use function dirname;
 use function file_get_contents;
+use function str_replace;
 
 #[CoversClass(MethodOrderSniff::class)]
 final class MethodOrderSniffTest extends TestCase
@@ -31,6 +33,8 @@ final class MethodOrderSniffTest extends TestCase
         yield 'factory after public' => ['FactoryAfterPublic.inc'];
         yield 'constructor not first' => ['ConstructorNotFirst.inc'];
         yield 'docblocks and attributes' => ['WithDocblocksAndAttributes.inc'];
+        yield 'modifiers and abstract method' => ['WithModifiers.inc'];
+        yield 'enum with a nested function' => ['EnumWithNestedFunction.inc'];
     }
 
     /**
@@ -79,6 +83,14 @@ final class MethodOrderSniffTest extends TestCase
         return $localFile;
     }
 
+    #[TestDox('Methods are compared case-insensitively')]
+    public function testCaseInsensitiveOrder(): void
+    {
+        $errors = $this->getErrorsForFixture('CaseInsensitiveOrder.inc');
+
+        Assert::assertSame(['Method "Banana()" is out of order. Expected "apple()" at this position.'], $errors);
+    }
+
     #[TestDox('Error when constructor is not the first method')]
     public function testConstructorNotFirstProducesError(): void
     {
@@ -118,12 +130,51 @@ final class MethodOrderSniffTest extends TestCase
         Assert::assertSame($expected, $result);
     }
 
+    #[TestDox('Fixer reorders atomically when another fixer already changed tokens in the method region')]
+    public function testFixerWaitsForConflictingLineEndingFix(): void
+    {
+        $config = new Config([
+            '--standard=' . dirname(__DIR__, 3) . '/Bluenostrum',
+            '--sniffs=' . self::SNIFF_CODE . ',Generic.Files.LineEndings',
+        ]);
+
+        $content   = str_replace("\n", "\r\n", (string) file_get_contents(self::FIXTURE_DIR . 'WrongAlphabeticalOrder.inc'));
+        $dummyFile = new DummyFile($content, new Ruleset($config), $config);
+        $dummyFile->process();
+
+        $dummyFile->fixer->fixFile();
+
+        Assert::assertSame(
+            file_get_contents(self::FIXTURE_DIR . 'WrongAlphabeticalOrder.inc.fixed'),
+            $dummyFile->fixer->getContents(),
+        );
+    }
+
+    #[TestDox('Error for a method directly after the opening brace')]
+    public function testMethodAfterOpeningBraceProducesError(): void
+    {
+        $errors = $this->getErrorsForFixture('MethodAfterOpeningBrace.inc');
+
+        Assert::assertSame(['Method "beta()" is out of order. Expected "alpha()" at this position.'], $errors);
+    }
+
     #[TestDox('No errors when private sorts before public alphabetically')]
     public function testPrivateBeforePublicAlphabeticallyIsCorrect(): void
     {
         $errors = $this->getErrorsForFixture('PrivateBeforePublic.inc');
 
         Assert::assertSame([], $errors);
+    }
+
+    #[TestDox('Reporting without fixing leaves the file untouched')]
+    public function testReportingLeavesFileUntouched(): void
+    {
+        $localFile = $this->processFixture('WrongAlphabeticalOrder.inc');
+
+        Assert::assertSame(
+            file_get_contents(self::FIXTURE_DIR . 'WrongAlphabeticalOrder.inc'),
+            $localFile->fixer->getContents(),
+        );
     }
 
     #[TestDox('No errors for a class with a single method')]

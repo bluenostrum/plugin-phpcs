@@ -6,6 +6,7 @@ namespace Bluenostrum\Tests\Sniffs\Enums;
 
 use Bluenostrum\Sniffs\Enums\EnumCaseSpacingSniff;
 use PHP_CodeSniffer\Config;
+use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
 use PHPUnit\Framework\Assert;
@@ -13,9 +14,15 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
+use function array_fill;
 use function dirname;
 use function file_get_contents;
+use function str_replace;
+
+use const T_ENUM;
+use const T_ENUM_CASE;
 
 #[CoversClass(EnumCaseSpacingSniff::class)]
 final class EnumCaseSpacingSniffTest extends TestCase
@@ -25,35 +32,48 @@ final class EnumCaseSpacingSniffTest extends TestCase
     private const string FIXTURE_DIR = __DIR__ . '/../../Fixture/EnumCaseSpacing/';
 
     /** @return iterable<string, array{string}> */
+    public static function cleanProvider(): iterable
+    {
+        yield 'one blank line between cases' => ['Correct.inc'];
+        yield 'single case' => ['SingleCase.inc'];
+    }
+
+    /** @return iterable<string, array{string}> */
     public static function fixerProvider(): iterable
     {
         yield 'missing blank line' => ['MissingBlankLine.inc'];
         yield 'extra blank lines' => ['ExtraBlankLines.inc'];
         yield 'with docblock and attribute' => ['WithMeta.inc'];
+        yield 'docblock and attribute on the case line' => ['Abutting.inc'];
+        yield 'one wrong gap after a correct one' => ['MixedSpacing.inc'];
+        yield 'enum on the opening tag line' => ['FirstLine.inc'];
     }
 
     /**
-     * Returns error source codes for a fixture file.
+     * Returns the errors raised for a fixture file, keyed by source code and fixability.
      *
-     * @return list<string>
+     * @return list<array{source: string, fixable: bool}>
      */
     private function getErrorsForFixture(string $fixture): array
     {
         $localFile = $this->processFixture($fixture);
 
-        /** @var array<int, array<int, list<array{message: string, source: string}>>> $allErrors */
+        /** @var array<int, array<int, list<array{message: string, source: string, fixable: bool}>>> $allErrors */
         $allErrors = $localFile->getErrors();
-        $sources   = [];
+        $errors    = [];
 
         foreach ($allErrors as $allError) {
             foreach ($allError as $columnErrors) {
                 foreach ($columnErrors as $columnError) {
-                    $sources[] = $columnError['source'];
+                    $errors[] = [
+                        'source'  => $columnError['source'],
+                        'fixable' => $columnError['fixable'],
+                    ];
                 }
             }
         }
 
-        return $sources;
+        return $errors;
     }
 
     private function processFixture(string $fixture): LocalFile
@@ -74,12 +94,60 @@ final class EnumCaseSpacingSniffTest extends TestCase
         return $localFile;
     }
 
-    #[TestDox('No errors for cases already separated by one blank line')]
-    public function testCorrectSpacingProducesNoErrors(): void
+    #[TestDox('Errors between cases separated by a comment are reported but not fixed')]
+    public function testCommentBetweenCasesIsReportedButNotFixed(): void
     {
-        $errors = $this->getErrorsForFixture('Correct.inc');
+        $errors = $this->getErrorsForFixture('WithComment.inc');
 
-        Assert::assertSame([], $errors);
+        $unfixable = [
+            'source'  => self::SNIFF_CODE . '.IncorrectBlankLine',
+            'fixable' => false,
+        ];
+
+        Assert::assertSame([$unfixable, $unfixable, $unfixable], $errors);
+
+        $localFile = $this->processFixture('WithComment.inc');
+        $localFile->fixer->fixFile();
+
+        Assert::assertSame(file_get_contents(self::FIXTURE_DIR . 'WithComment.inc'), $localFile->fixer->getContents());
+    }
+
+    #[DataProvider('cleanProvider')]
+    #[TestDox('No errors for $_dataName')]
+    public function testCorrectSpacingProducesNoErrors(string $fixture): void
+    {
+        Assert::assertSame([], $this->getErrorsForFixture($fixture));
+    }
+
+    #[TestDox('A fix that collides with another change in the same pass is discarded whole')]
+    public function testFixCollidingWithAnotherChangeIsDiscarded(): void
+    {
+        $localFile = $this->processFixture('MissingBlankLine.inc');
+        $fixer     = $localFile->fixer;
+
+        $firstCase = $localFile->findNext(T_ENUM_CASE, 0);
+        Assert::assertIsInt($firstCase);
+
+        $secondCase = $localFile->findNext(T_ENUM_CASE, $firstCase + 1);
+        Assert::assertIsInt($secondCase);
+
+        $fixer->enabled = true;
+        $fixer->replaceToken($secondCase - 1, 'X');
+
+        new ReflectionProperty(File::class, 'activeListener')->setValue($localFile, EnumCaseSpacingSniff::class);
+
+        $enum = $localFile->findNext(T_ENUM, 0);
+        Assert::assertIsInt($enum);
+
+        new EnumCaseSpacingSniff()->process($localFile, $enum);
+
+        $expected = str_replace(
+            ["'active';\n    case DONE", "'done';\n"],
+            ["'active';\nXcase DONE", "'done';\n\n"],
+            (string) file_get_contents(self::FIXTURE_DIR . 'MissingBlankLine.inc'),
+        );
+
+        Assert::assertSame($expected, $fixer->getContents());
     }
 
     #[DataProvider('fixerProvider')]
@@ -97,28 +165,50 @@ final class EnumCaseSpacingSniffTest extends TestCase
         Assert::assertSame($expected, $result);
     }
 
-    #[TestDox('No errors for an enum with a single case')]
-    public function testSingleCaseProducesNoErrors(): void
+    #[TestDox('Cases of an enum declared in a method neither count nor stop the outer check')]
+    public function testNestedEnumCasesAreSkipped(): void
     {
-        $errors = $this->getErrorsForFixture('SingleCase.inc');
+        $errors = $this->getErrorsForFixture('NestedEnum.inc');
 
-        Assert::assertSame([], $errors);
+        Assert::assertSame(
+            [
+                [
+                    'source'  => self::SNIFF_CODE . '.IncorrectBlankLine',
+                    'fixable' => false,
+                ],
+            ],
+            $errors,
+        );
+    }
+
+    #[TestDox('Checking a file without fixing it leaves its content untouched')]
+    public function testReportingLeavesContentUntouched(): void
+    {
+        $localFile = $this->processFixture('MissingBlankLine.inc');
+
+        Assert::assertSame(file_get_contents(self::FIXTURE_DIR . 'MissingBlankLine.inc'), $localFile->fixer->getContents());
     }
 
     #[DataProvider('violationProvider')]
-    #[TestDox('Error when spacing is wrong for $_dataName')]
-    public function testWrongSpacingProducesError(string $fixture): void
+    #[TestDox('Every wrong gap is reported as fixable for $_dataName')]
+    public function testWrongSpacingProducesError(string $fixture, int $count): void
     {
-        $errors = $this->getErrorsForFixture($fixture);
+        $fixable = [
+            'source'  => self::SNIFF_CODE . '.IncorrectBlankLine',
+            'fixable' => true,
+        ];
 
-        Assert::assertContains(self::SNIFF_CODE . '.IncorrectBlankLine', $errors);
+        Assert::assertSame(array_fill(0, $count, $fixable), $this->getErrorsForFixture($fixture));
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, array{string, int}> */
     public static function violationProvider(): iterable
     {
-        yield 'missing blank line' => ['MissingBlankLine.inc'];
-        yield 'extra blank lines' => ['ExtraBlankLines.inc'];
-        yield 'with docblock and attribute' => ['WithMeta.inc'];
+        yield 'missing blank line' => ['MissingBlankLine.inc', 2];
+        yield 'extra blank lines' => ['ExtraBlankLines.inc', 2];
+        yield 'with docblock and attribute' => ['WithMeta.inc', 2];
+        yield 'docblock and attribute on the case line' => ['Abutting.inc', 3];
+        yield 'one wrong gap after a correct one' => ['MixedSpacing.inc', 1];
+        yield 'enum on the opening tag line' => ['FirstLine.inc', 1];
     }
 }

@@ -10,5 +10,7 @@ final class FullyQualified
     {
         \Webmozart\Assert\Assert::string($value, 'Must be a string');
         doSomething();
+
+        Assert::string($value, 'Short name that is not imported');
     }
 }
