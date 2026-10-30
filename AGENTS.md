@@ -10,17 +10,19 @@ This is a PHP_CodeSniffer standard (`bluenostrum/plugin-phpcs`) providing custom
 
 A composer script runs one tool and passes arguments through (`composer phpstan -- Bluenostrum/Sniffs`): `phpstan`, `psalm`, `phpunit`, `phpcs`, `phpcbf`, `rector` (dry run), `fix` (rector then phpcbf), `lint`, `deps` (configured in `composer-dependency-analyser.php`), `coverage`. Also `composer audit`, `composer validate --strict`, `composer normalize --dry-run`.
 
-| Pipeline | Runs | Use |
+The pipelines and the git hooks come from `bluenostrum/plugin-captainhook` (`extra.captainhook.config` in `composer.json`). This repository runs the package's default pipelines, so `composer.json` declares no `extra.bluenostrum-pipeline`.
+
+| Command | Runs | Use |
 |---|---|---|
-| `bin/setup` | `composer install`, then `bin/check` | Fresh checkout or worktree |
-| `bin/check` | Every tool in parallel; prints only failed logs and a summary line (`CHECK_VERBOSE=1` for all) | An answer without a stamp |
-| `bin/pre-commit` | `bin/check`, skipped when the tree is unchanged since its last pass | Once before committing; the commit hook trusts its stamp |
-| `bin/pre-push` | `bin/check`, same stamp rule under its own stamp | Push hook |
-| `bin/ci` | Every tool serially | CI, on PHP 8.5 (`.github/workflows/test.yml`) |
+| `composer install` | The dependencies, then the git hooks | Fresh checkout or worktree, before any pipeline |
+| `vendor/bin/bluenostrum-pipeline check` | Every tool in parallel; prints only failed logs and a summary line (`CHECK_VERBOSE=1` for all) | An answer without a stamp |
+| `vendor/bin/bluenostrum-pipeline pre-commit` | `check`, skipped when the tree is unchanged since its last pass | Once before committing; the commit hook trusts its stamp |
+| `vendor/bin/bluenostrum-pipeline pre-push` | `check`, same stamp rule under its own stamp | Push hook |
+| `vendor/bin/bluenostrum-pipeline ci` | Every tool serially | CI, on PHP 8.5 (`.github/workflows/test.yml`) |
 
 ## Validation Loop
 
-Iterate with the scoped composer scripts, then run `bin/pre-commit` once. Every step passes with zero errors.
+Iterate with the scoped composer scripts, then run `vendor/bin/bluenostrum-pipeline pre-commit` once. Every step passes with zero errors.
 
 ## Architecture
 
@@ -35,7 +37,7 @@ Iterate with the scoped composer scripts, then run `bin/pre-commit` once. Every 
 
 - The package is private (`"license": "proprietary"`) and installed only by bluenostrum repositories, so constraints may be raised freely.
 - `composer.lock` is committed, so CI and every checkout install the same versions; consumers resolve from `composer.json` and never see it. The CI `lowest-deps` job covers the lower bounds of the production constraints.
-- No private Composer repositories: every dependency comes from Packagist.
+- One private Composer repository: `bluenostrum/plugin-captainhook`, a dev dependency from GitHub, which CI reads with the `CORE_REPO_TOKEN` secret. Every other dependency comes from Packagist.
 
 ## Commits
 

@@ -1,4 +1,4 @@
-name: bin/ci
+name: vendor/bin/bluenostrum-pipeline ci
 
 on:
   push:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   tests:
-    name: PHP ${{ matrix.php }} • bin/ci
+    name: PHP ${{ matrix.php }} • vendor/bin/bluenostrum-pipeline ci
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -46,6 +46,13 @@ jobs:
           php -v
           php -i | grep -E "^(zend.assertions|xdebug.mode|memory_limit) "
 
+      - name: Configure Composer auth for private GitHub repos
+        env:
+          TOKEN: ${{ secrets.CORE_REPO_TOKEN }}
+        run: |
+          composer config --global --auth github-oauth.github.com "$TOKEN"
+          git config --global url."https://x-access-token:${TOKEN}@github.com/".insteadOf "https://github.com/"
+
       - name: Verify Xdebug is loaded
         run: |
           php -v
@@ -68,7 +75,7 @@ jobs:
         run: composer install --no-interaction --prefer-dist --ansi
 
       - name: Run quality + tests
-        run: bin/ci
+        run: vendor/bin/bluenostrum-pipeline ci
 
   lowest-deps:
     name: PHP ${{ matrix.php }} • lowest production deps
@@ -101,6 +108,13 @@ jobs:
             | sudo tee /etc/php/8.5/cli/conf.d/99-zz-project.ini
           php -v
           php -i | grep -E "^(zend.assertions|xdebug.mode|memory_limit) "
+
+      - name: Configure Composer auth for private GitHub repos
+        env:
+          TOKEN: ${{ secrets.CORE_REPO_TOKEN }}
+        run: |
+          composer config --global --auth github-oauth.github.com "$TOKEN"
+          git config --global url."https://x-access-token:${TOKEN}@github.com/".insteadOf "https://github.com/"
 
       - name: Get Composer cache directory
         id: composer-cache
