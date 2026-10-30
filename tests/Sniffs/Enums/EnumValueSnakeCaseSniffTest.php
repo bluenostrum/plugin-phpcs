@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Tests\Sniffs\Enums;
 
+use Bluenostrum\Sniffs\Enums\EnumValueSnakeCaseSniff;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
 use PHPUnit\Framework\Assert;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 use function dirname;
 
+#[CoversClass(EnumValueSnakeCaseSniff::class)]
 final class EnumValueSnakeCaseSniffTest extends TestCase
 {
     private const string SNIFF_CODE = 'Bluenostrum.Enums.EnumValueSnakeCase';

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Tests\Sniffs\Classes;
 
+use Bluenostrum\Sniffs\Classes\MethodOrderSniff;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
 use PHPUnit\Framework\Assert;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -15,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 use function dirname;
 use function file_get_contents;
 
+#[CoversClass(MethodOrderSniff::class)]
 final class MethodOrderSniffTest extends TestCase
 {
     private const string SNIFF_CODE = 'Bluenostrum.Classes.MethodOrder';

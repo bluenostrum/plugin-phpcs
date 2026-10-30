@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Tests\Sniffs\Enums;
 
+use Bluenostrum\Sniffs\Enums\EnumCaseUppercaseSniff;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
 use PHPUnit\Framework\Assert;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 use function dirname;
 
+#[CoversClass(EnumCaseUppercaseSniff::class)]
 final class EnumCaseUppercaseSniffTest extends TestCase
 {
     private const string SNIFF_CODE = 'Bluenostrum.Enums.EnumCaseUppercase';

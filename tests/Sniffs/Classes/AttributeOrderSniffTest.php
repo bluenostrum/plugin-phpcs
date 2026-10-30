@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Tests\Sniffs\Classes;
 
+use Bluenostrum\Sniffs\Classes\AttributeOrderSniff;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
 use PHPUnit\Framework\Assert;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -19,6 +21,7 @@ use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
 
+#[CoversClass(AttributeOrderSniff::class)]
 final class AttributeOrderSniffTest extends TestCase
 {
     private const string SNIFF_CODE = 'Bluenostrum.Classes.AttributeOrder';

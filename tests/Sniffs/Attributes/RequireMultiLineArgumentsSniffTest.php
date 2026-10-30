@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Tests\Sniffs\Attributes;
 
+use Bluenostrum\Sniffs\Attributes\RequireMultiLineArgumentsSniff;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
 use PHPUnit\Framework\Assert;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -16,6 +18,7 @@ use function dirname;
 use function file_get_contents;
 use function str_starts_with;
 
+#[CoversClass(RequireMultiLineArgumentsSniff::class)]
 final class RequireMultiLineArgumentsSniffTest extends TestCase
 {
     private const string SNIFF_CODE = 'Bluenostrum.Attributes.RequireMultiLineArguments';

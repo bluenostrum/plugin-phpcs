@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Tests\Sniffs\Webmozart;
 
+use Bluenostrum\Sniffs\Webmozart\AssertSniff;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
 use PHPUnit\Framework\Assert;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -15,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 use function dirname;
 use function file_get_contents;
 
+#[CoversClass(AssertSniff::class)]
 final class AssertSniffTest extends TestCase
 {
     private const string SNIFF_CODE = 'Bluenostrum.Webmozart.Assert';
