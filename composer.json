@@ -19,7 +19,7 @@
         "ext-xdebug": "*",
         "bluenostrum/plugin-captainhook": "^1.0.2",
         "bluenostrum/plugin-phpstan": "^1.27",
-        "bluenostrum/plugin-rector": "^1.1",
+        "bluenostrum/plugin-rector": "^1.2",
         "ergebnis/composer-normalize": "^2.56.0",
         "php-parallel-lint/php-parallel-lint": "^1.4",
         "phpstan/phpstan": "^2.3.4",

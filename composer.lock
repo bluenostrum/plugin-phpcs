@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "42aef994ca60dab573594cf607175299",
+    "content-hash": "3c5a0e9ce01ce8e1558e318fd50aba97",
     "packages": [
         {
             "name": "dealerdirect/phpcodesniffer-composer-installer",
@@ -1377,40 +1377,46 @@
         },
         {
             "name": "bluenostrum/plugin-rector",
-            "version": "1.1.0",
+            "version": "1.2.0",
             "source": {
                 "type": "git",
                 "url": "git@github.com:bluenostrum/plugin-rector.git",
-                "reference": "8744d72e295e16bdf64d1db19ce1447610e9c66d"
+                "reference": "9781bfddfcfb1a4f44f72be7b17122ddbe29ea54"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/bluenostrum/plugin-rector/zipball/8744d72e295e16bdf64d1db19ce1447610e9c66d",
-                "reference": "8744d72e295e16bdf64d1db19ce1447610e9c66d",
+                "url": "https://api.github.com/repos/bluenostrum/plugin-rector/zipball/9781bfddfcfb1a4f44f72be7b17122ddbe29ea54",
+                "reference": "9781bfddfcfb1a4f44f72be7b17122ddbe29ea54",
                 "shasum": ""
             },
             "require": {
                 "php": "^8.5.12",
+                "phpstan/phpstan": "^2.3",
                 "rector/rector": "^2.8"
             },
             "require-dev": {
+                "bluenostrum/plugin-captainhook": "^1.0.2",
+                "bluenostrum/plugin-phpcs": "^1.10",
                 "bluenostrum/plugin-phpstan": "^1.27",
-                "captainhook/captainhook-phar": "^5.29",
-                "captainhook/plugin-composer": "^5.3",
                 "doctrine/coding-standard": "^14.0",
                 "ergebnis/composer-normalize": "^2.55",
                 "ext-xdebug": "*",
                 "php-parallel-lint/php-parallel-lint": "^1.4",
-                "phpstan/phpstan": "^2.3",
                 "phpunit/phpunit": "^13.4.4",
-                "ramsey/conventional-commits": "^1.7",
                 "roave/security-advisories": "dev-latest",
+                "shipmonk/composer-dependency-analyser": "^1.8",
                 "squizlabs/php_codesniffer": "^4.0",
                 "tomasvotruba/type-coverage": "^2.5",
                 "vimeo/psalm": "^6.20",
                 "webmozart/assert": "^2.5"
             },
             "type": "library",
+            "extra": {
+                "captainhook": {
+                    "config": "vendor/bluenostrum/plugin-captainhook/captainhook.json",
+                    "force-install": true
+                }
+            },
             "autoload": {
                 "psr-4": {
                     "Bluenostrum\\Rector\\": "src/"
@@ -1422,48 +1428,46 @@
                 }
             },
             "scripts": {
-                "dev:audit": [
-                    "@composer audit"
-                ],
-                "dev:coverage": [
+                "coverage": [
                     "@putenv XDEBUG_MODE=coverage",
-                    "php vendor/bin/phpunit --configuration phpunit.xml.dist"
+                    "php -d memory_limit=2G vendor/bin/phpunit --configuration phpunit.xml.dist --coverage-html var/coverage"
                 ],
-                "dev:fix": [
+                "deps": [
+                    "@putenv XDEBUG_MODE=off",
+                    "composer-dependency-analyser"
+                ],
+                "fix": [
                     "@putenv XDEBUG_MODE=off",
                     "rector process",
-                    "@dev:phpcbf"
+                    "@phpcbf"
                 ],
-                "dev:lint": [
+                "lint": [
+                    "@putenv XDEBUG_MODE=off",
                     "parallel-lint ./src"
                 ],
-                "dev:phpcbf": [
-                    "phpcbf"
+                "phpcbf": [
+                    "@putenv XDEBUG_MODE=off",
+                    "php -d memory_limit=1G vendor/bin/phpcbf"
                 ],
-                "dev:phpcs": [
-                    "phpcs -s --colors"
+                "phpcs": [
+                    "@putenv XDEBUG_MODE=off",
+                    "php -d memory_limit=1G vendor/bin/phpcs -s --colors --cache"
                 ],
-                "dev:phpstan": [
+                "phpstan": [
+                    "@putenv XDEBUG_MODE=off",
                     "phpstan analyse --memory-limit 2G"
                 ],
-                "dev:phpunit": [
-                    "php vendor/bin/phpunit --configuration phpunit.xml.dist --no-coverage"
+                "phpunit": [
+                    "@putenv XDEBUG_MODE=off",
+                    "phpunit --configuration phpunit.xml.dist --no-coverage"
                 ],
-                "dev:psalm": [
+                "psalm": [
+                    "@putenv XDEBUG_MODE=off",
                     "psalm --config psalm.xml"
                 ],
-                "dev:rector": [
-                    "rector process --dry-run"
-                ],
-                "dev:test": [
+                "rector": [
                     "@putenv XDEBUG_MODE=off",
-                    "@dev:audit",
-                    "@dev:lint",
-                    "@dev:phpcs",
-                    "@dev:rector",
-                    "@dev:phpstan",
-                    "@dev:psalm",
-                    "@dev:phpunit"
+                    "rector process --dry-run"
                 ]
             },
             "license": [
@@ -1477,10 +1481,10 @@
             ],
             "description": "Shared Rector preset and custom Rector rules for bluenostrum repositories",
             "support": {
-                "source": "https://github.com/bluenostrum/plugin-rector/tree/1.1.0",
+                "source": "https://github.com/bluenostrum/plugin-rector/tree/1.2.0",
                 "issues": "https://github.com/bluenostrum/plugin-rector/issues"
             },
-            "time": "2026-10-29T12:42:06+00:00"
+            "time": "2026-10-30T11:09:12+00:00"
         },
         {
             "name": "captainhook/captainhook",
