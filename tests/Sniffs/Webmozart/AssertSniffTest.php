@@ -87,7 +87,7 @@ final class AssertSniffTest extends TestCase
 
     private function processFixture(string $fixture, string $sniffs = self::SNIFF_CODE, string $tabWidth = '4'): LocalFile
     {
-        $standardPath = dirname(__DIR__, 3) . '/Bluenostrum';
+        $standardPath = dirname(__DIR__, 3) . '/src/Bluenostrum';
 
         $config = new Config([
             '--standard=' . $standardPath . ',Generic',

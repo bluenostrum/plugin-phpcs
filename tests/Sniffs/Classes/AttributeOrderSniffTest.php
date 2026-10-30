@@ -122,7 +122,7 @@ final class AttributeOrderSniffTest extends TestCase
 
     private function processPath(string $path): LocalFile
     {
-        $standardPath = dirname(__DIR__, 3) . '/Bluenostrum';
+        $standardPath = dirname(__DIR__, 3) . '/src/Bluenostrum';
 
         $config = new Config([
             '--standard=' . $standardPath,
@@ -213,7 +213,7 @@ final class AttributeOrderSniffTest extends TestCase
     public function testFixerDefersToAnotherSniffInTheSamePass(string $fixture): void
     {
         $config = new Config([
-            '--standard=' . dirname(__DIR__, 3) . '/Bluenostrum',
+            '--standard=' . dirname(__DIR__, 3) . '/src/Bluenostrum',
             '--sniffs=Bluenostrum.Attributes.RequireMultiLineArguments,' . self::SNIFF_CODE,
         ]);
 

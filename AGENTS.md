@@ -8,7 +8,7 @@ This is a PHP_CodeSniffer standard (`bluenostrum/plugin-phpcs`) providing custom
 
 ## Commands
 
-A composer script runs one tool and passes arguments through (`composer phpstan -- Bluenostrum/Sniffs`): `phpstan`, `psalm`, `phpunit`, `phpcs`, `phpcbf`, `rector` (dry run), `fix` (rector then phpcbf), `lint`, `deps` (configured in `composer-dependency-analyser.php`), `coverage`, `infection` (whole tree, 100% MSI, configured in `infection.json.dist`) and `infection-diff` (files changed against `origin/main`). Also `composer audit`, `composer validate --strict`, `composer normalize --dry-run`.
+A composer script runs one tool and passes arguments through (`composer phpstan -- src/Bluenostrum/Sniffs`): `phpstan`, `psalm`, `phpunit`, `phpcs`, `phpcbf`, `rector` (dry run), `fix` (rector then phpcbf), `lint`, `deps` (configured in `composer-dependency-analyser.php`), `coverage`, `infection` (whole tree, 100% MSI, with the shared configuration of `bluenostrum/plugin-infection`) and `infection-diff` (files changed against `origin/main`). Also `composer audit`, `composer validate --strict`, `composer normalize --dry-run`.
 
 The pipelines and the git hooks come from `bluenostrum/plugin-captainhook` (`extra.captainhook.config` in `composer.json`). This repository runs the package's default pipelines, except `ci`, which `extra.bluenostrum-dev.ci` in `composer.json` extends with `composer infection`.
 
@@ -28,16 +28,16 @@ Iterate with the scoped composer scripts, kill every surviving mutant with `comp
 
 ### Directory Structure
 
-- `Bluenostrum/ruleset.xml` — The `Bluenostrum` standard: includes the Doctrine Coding Standard and registers the sniffs
-- `Bluenostrum/Sniffs/` — Sniff classes under the `Bluenostrum\Sniffs` namespace, grouped by category (`Attributes`, `Classes`, `Enums`, `Webmozart`)
-- `tests/Sniffs/` — One test per sniff, mirroring `Bluenostrum/Sniffs/`
+- `src/Bluenostrum/ruleset.xml` — The `Bluenostrum` standard: includes the Doctrine Coding Standard and registers the sniffs
+- `src/Bluenostrum/Sniffs/` — Sniff classes under the `Bluenostrum\Sniffs` namespace, grouped by category (`Attributes`, `Classes`, `Enums`, `Webmozart`)
+- `tests/Sniffs/` — One test per sniff, mirroring `src/Bluenostrum/Sniffs/`. PHP_CodeSniffer's own autoloader and token constants load through `autoload-dev.files`, its `PHP_CODESNIFFER_*` constants through `phpunit.xml.dist`
 - `tests/Fixture/<Sniff>/` — `.inc` input files and their `.inc.fixed` expected output after auto-fixing
 
 ## Dependencies
 
 - The package is private (`"license": "proprietary"`) and installed only by bluenostrum repositories, so constraints may be raised freely.
 - `composer.lock` is committed, so CI and every checkout install the same versions; consumers resolve from `composer.json` and never see it. The CI `lowest-deps` job covers the lower bounds of the production constraints.
-- Private Composer repositories, all dev dependencies from GitHub, which CI reads with the `CORE_REPO_TOKEN` secret: `bluenostrum/plugin-captainhook`, `bluenostrum/plugin-phpstan` and `bluenostrum/plugin-rector`. Every other dependency comes from Packagist.
+- Private Composer repositories, all dev dependencies from GitHub, which CI reads with the `CORE_REPO_TOKEN` secret: `bluenostrum/plugin-captainhook`, `bluenostrum/plugin-infection`, `bluenostrum/plugin-phpstan` and `bluenostrum/plugin-rector`. Every other dependency comes from Packagist.
 
 ## Commits
 

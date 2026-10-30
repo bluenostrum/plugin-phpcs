@@ -1,11 +1,7 @@
 parameters:
     paths:
-        - Bluenostrum/
+        - src
         - tests
-    scanFiles:
-        - vendor/squizlabs/php_codesniffer/autoload.php
-    bootstrapFiles:
-        - tests/bootstrap.php
 
 includes:
     - vendor/bluenostrum/plugin-phpstan/extension.neon

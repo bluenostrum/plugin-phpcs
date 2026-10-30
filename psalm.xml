@@ -8,10 +8,9 @@
     findUnusedCode="false"
     findUnusedBaselineRecord="false"
     cacheDirectory="var/psalm"
-    autoloader="tests/bootstrap.php"
 >
     <projectFiles>
-        <directory name="Bluenostrum"/>
+        <directory name="src"/>
         <directory name="tests"/>
         <ignoreFiles>
             <directory name="vendor"/>

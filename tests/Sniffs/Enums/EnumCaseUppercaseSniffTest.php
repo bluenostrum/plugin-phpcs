@@ -60,7 +60,7 @@ final class EnumCaseUppercaseSniffTest extends TestCase
 
     private function processFixture(string $fixture): LocalFile
     {
-        $standardPath = dirname(__DIR__, 3) . '/Bluenostrum';
+        $standardPath = dirname(__DIR__, 3) . '/src/Bluenostrum';
 
         $config = new Config([
             '--standard=' . $standardPath,

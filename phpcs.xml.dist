@@ -8,12 +8,11 @@
     <rule ref="Bluenostrum" />
 
     <!-- Paths to check -->
-    <file>Bluenostrum</file>
+    <file>src</file>
     <file>tests</file>
 
-    <!-- Exclude test fixtures and bootstrap -->
+    <!-- Exclude test fixtures -->
     <exclude-pattern>tests/Fixture</exclude-pattern>
-    <exclude-pattern>tests/bootstrap.php</exclude-pattern>
 
     <!-- Exclude line length rule for test files -->
     <rule ref="Generic.Files.LineLength">

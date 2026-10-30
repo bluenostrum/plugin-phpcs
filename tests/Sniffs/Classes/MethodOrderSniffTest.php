@@ -67,7 +67,7 @@ final class MethodOrderSniffTest extends TestCase
 
     private function processFixture(string $fixture): LocalFile
     {
-        $standardPath = dirname(__DIR__, 3) . '/Bluenostrum';
+        $standardPath = dirname(__DIR__, 3) . '/src/Bluenostrum';
 
         $config = new Config([
             '--standard=' . $standardPath,
@@ -134,7 +134,7 @@ final class MethodOrderSniffTest extends TestCase
     public function testFixerWaitsForConflictingLineEndingFix(): void
     {
         $config = new Config([
-            '--standard=' . dirname(__DIR__, 3) . '/Bluenostrum',
+            '--standard=' . dirname(__DIR__, 3) . '/src/Bluenostrum',
             '--sniffs=' . self::SNIFF_CODE . ',Generic.Files.LineEndings',
         ]);
 
