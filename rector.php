@@ -2,26 +2,15 @@
 
 declare(strict_types=1);
 
-use Rector\Config\RectorConfig;
-use Rector\Privatization\Rector\Class_\FinalizeTestCaseClassRector;
+use Bluenostrum\Rector\Preset;
 
-return RectorConfig::configure()
+return Preset::configure()
     ->withPaths([
         __DIR__ . '/Bluenostrum',
         __DIR__ . '/tests',
     ])
     ->withRootFiles()
-    ->withPhpSets()
-    ->withPreparedSets(
-        deadCode: true,
-        codeQuality: true,
-        codingStyle: true,
-        typeDeclarations: true,
-        privatization: true,
-    )
-    ->withRules([
-        FinalizeTestCaseClassRector::class,
-    ])
+    ->withCache(__DIR__ . '/var/rector')
     ->withSkip([
         __DIR__ . '/tests/Fixture/*',
     ]);

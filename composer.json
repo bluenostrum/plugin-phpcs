@@ -18,6 +18,8 @@
     "require-dev": {
         "ext-xdebug": "*",
         "bluenostrum/plugin-captainhook": "^1.0.2",
+        "bluenostrum/plugin-phpstan": "^1.27",
+        "bluenostrum/plugin-rector": "^1.1",
         "ergebnis/composer-normalize": "^2.56.0",
         "php-parallel-lint/php-parallel-lint": "^1.4",
         "phpstan/phpstan": "^2.3.4",
@@ -29,6 +31,16 @@
         "webmozart/assert": "^2.5"
     },
     "repositories": [
+        {
+            "name": "plugin-rector",
+            "type": "vcs",
+            "url": "https://github.com/bluenostrum/plugin-rector"
+        },
+        {
+            "name": "plugin-phpstan",
+            "type": "vcs",
+            "url": "https://github.com/bluenostrum/plugin-phpstan"
+        },
         {
             "name": "plugin-captainhook",
             "type": "vcs",

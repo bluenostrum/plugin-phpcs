@@ -37,7 +37,7 @@ Iterate with the scoped composer scripts, then run `vendor/bin/bluenostrum-dev p
 
 - The package is private (`"license": "proprietary"`) and installed only by bluenostrum repositories, so constraints may be raised freely.
 - `composer.lock` is committed, so CI and every checkout install the same versions; consumers resolve from `composer.json` and never see it. The CI `lowest-deps` job covers the lower bounds of the production constraints.
-- One private Composer repository: `bluenostrum/plugin-captainhook`, a dev dependency from GitHub, which CI reads with the `CORE_REPO_TOKEN` secret. Every other dependency comes from Packagist.
+- Private Composer repositories, all dev dependencies from GitHub, which CI reads with the `CORE_REPO_TOKEN` secret: `bluenostrum/plugin-captainhook`, `bluenostrum/plugin-phpstan` and `bluenostrum/plugin-rector`. Every other dependency comes from Packagist.
 
 ## Commits
 
@@ -46,5 +46,6 @@ Conventional commits, validated by CaptainHook. Scopes in use: `deps`, `rector`.
 ## Development Standards
 
 - PHP 8.5.12+ with strict types
-- Doctrine Coding Standard compliance
-- PHPStan level max, Psalm level 1
+- The `Bluenostrum` standard this package ships, checked against its own source
+- PHPStan level max with the shared rules of `bluenostrum/plugin-phpstan`, Psalm level 1
+- Rector from the `bluenostrum/plugin-rector` preset
