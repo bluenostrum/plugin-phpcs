@@ -1,7 +1,2 @@
-parameters:
-    paths:
-        - src
-        - tests
-
 includes:
     - vendor/bluenostrum/plugin-phpstan/extension.neon
