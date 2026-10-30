@@ -212,35 +212,10 @@ final class AssertSniff implements Sniff
                 return null;
             }
 
-            $name  = null;
-            $alias = null;
-            $sawAs = false;
+            $alias = $this->importedAssertAlias($tokens, $usePtr, $semicolon);
 
-            foreach (array_slice($tokens, $usePtr, $semicolon - $usePtr, true) as $ptr => $token) {
-                $code = $this->codeOf($tokens, $ptr);
-
-                if ($code === T_AS) {
-                    $sawAs = true;
-
-                    continue;
-                }
-
-                if (! $this->isNameToken($code)) {
-                    continue;
-                }
-
-                $content = $token['content'];
-                assert(is_string($content));
-
-                if ($sawAs) {
-                    $alias = $content;
-                }
-
-                $name ??= $content;
-            }
-
-            if ($name !== null && ltrim($name, '\\') === self::ASSERT_FQN) {
-                return $alias ?? 'Assert';
+            if ($alias !== null) {
+                return $alias;
             }
         }
 
@@ -280,6 +255,48 @@ final class AssertSniff implements Sniff
         }
 
         return $content;
+    }
+
+    /**
+     * Returns the local name a use statement gives Webmozart\Assert\Assert, or
+     * null when the statement imports something else.
+     *
+     * @param array<int, array<string, mixed>> $tokens
+     */
+    private function importedAssertAlias(array $tokens, int $usePtr, int $semicolon): string|null
+    {
+        $name  = null;
+        $alias = null;
+        $sawAs = false;
+
+        foreach (array_slice($tokens, $usePtr, $semicolon - $usePtr, true) as $ptr => $token) {
+            $code = $this->codeOf($tokens, $ptr);
+
+            if ($code === T_AS) {
+                $sawAs = true;
+
+                continue;
+            }
+
+            if (! $this->isNameToken($code)) {
+                continue;
+            }
+
+            $content = $token['content'];
+            assert(is_string($content));
+
+            if ($sawAs) {
+                $alias = $content;
+            }
+
+            $name ??= $content;
+        }
+
+        if ($name === null || ltrim($name, '\\') !== self::ASSERT_FQN) {
+            return null;
+        }
+
+        return $alias ?? 'Assert';
     }
 
     /**

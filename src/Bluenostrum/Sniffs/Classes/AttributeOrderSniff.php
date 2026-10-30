@@ -143,29 +143,7 @@ final class AttributeOrderSniff implements Sniff
             $name  = $tokens[$ptr]['content'];
             assert(is_string($name));
 
-            $depth = 0;
-
-            while ($ptr < $closer) {
-                $code = $tokens[$ptr]['code'];
-                assert(is_int($code) || is_string($code));
-
-                if ($code === T_COMMA && $depth === 0) {
-                    break;
-                }
-
-                $content = $tokens[$ptr]['content'];
-                assert(is_string($content));
-
-                if ($content === '(') {
-                    ++$depth;
-                }
-
-                if ($content === ')') {
-                    --$depth;
-                }
-
-                ++$ptr;
-            }
+            $ptr = $this->findAttributeBoundary($tokens, $ptr, $closer);
 
             $attributes[] = [
                 'name'  => $name,
@@ -175,6 +153,41 @@ final class AttributeOrderSniff implements Sniff
         }
 
         return $attributes;
+    }
+
+    /**
+     * Returns the position of the top-level comma that ends the attribute
+     * starting at the given token, or the group closer when it is the last one.
+     *
+     * @param array<int, array<string, mixed>> $tokens
+     */
+    private function findAttributeBoundary(array $tokens, int $ptr, int $closer): int
+    {
+        $depth = 0;
+
+        while ($ptr < $closer) {
+            $code = $tokens[$ptr]['code'];
+            assert(is_int($code) || is_string($code));
+
+            if ($code === T_COMMA && $depth === 0) {
+                break;
+            }
+
+            $content = $tokens[$ptr]['content'];
+            assert(is_string($content));
+
+            if ($content === '(') {
+                ++$depth;
+            }
+
+            if ($content === ')') {
+                --$depth;
+            }
+
+            ++$ptr;
+        }
+
+        return $ptr;
     }
 
     /**
