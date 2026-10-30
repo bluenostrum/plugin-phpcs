@@ -11,7 +11,6 @@ use PHP_CodeSniffer\Sniffs\Sniff;
 use function assert;
 use function count;
 use function implode;
-use function in_array;
 use function is_int;
 use function is_string;
 use function sprintf;
@@ -24,7 +23,6 @@ use const T_COMMA;
 use const T_NAME_FULLY_QUALIFIED;
 use const T_NAME_QUALIFIED;
 use const T_NAME_RELATIVE;
-use const T_NS_SEPARATOR;
 use const T_STRING;
 use const T_WHITESPACE;
 
@@ -53,40 +51,25 @@ final class AttributeOrderSniff implements Sniff
 {
     public const string CODE_INCORRECT_ORDER = 'IncorrectOrder';
 
+    /**
+     * PHP 8 tokenizes `ORM\Entity` as a single T_NAME_QUALIFIED token and
+     * `\Foo\Bar` as T_NAME_FULLY_QUALIFIED; PHPCS 4 keeps those tokens
+     * instead of splitting them into T_STRING / T_NS_SEPARATOR, so an
+     * attribute name is always a single token.
+     */
+    private const array NAME_TOKENS = [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE];
+
     /** @param array<int, array<string, mixed>> $tokens */
     private function checkIntraGroupOrder(File $phpcsFile, array $tokens, int $opener): void
     {
         $closer = $tokens[$opener]['attribute_closer'];
         assert(is_int($closer));
 
-        $attributes = $this->collectIntraGroupAttributes($tokens, $opener, $closer);
+        $attributes = $this->collectIntraGroupAttributes($phpcsFile, $tokens, $opener, $closer);
+        $expected   = $this->sortByName($attributes);
+        $i          = $this->findFirstMismatch($attributes, $expected);
 
-        if (count($attributes) <= 1) {
-            return;
-        }
-
-        $expected = $attributes;
-
-        usort(
-            $expected,
-            /**
-             * @param AttributeInfo $a
-             * @param AttributeInfo $b
-             */
-            static fn (array $a, array $b): int => strtolower($a['name']) <=> strtolower($b['name']),
-        );
-
-        $isCorrect = true;
-
-        for ($i = 0, $count = count($attributes); $i < $count; ++$i) {
-            if ($attributes[$i]['name'] !== $expected[$i]['name']) {
-                $isCorrect = false;
-
-                break;
-            }
-        }
-
-        if ($isCorrect) {
+        if ($i === null) {
             return;
         }
 
@@ -108,71 +91,58 @@ final class AttributeOrderSniff implements Sniff
     }
 
     /**
+     * Collects the attribute groups that follow each other, separated by
+     * whitespace only, starting at the given group.
+     *
      * @param array<int, array<string, mixed>> $tokens
      *
      * @return list<AttributeInfo>
      */
-    private function collectConsecutiveGroups(array $tokens, int $firstOpener): array
+    private function collectConsecutiveGroups(File $phpcsFile, array $tokens, int $firstOpener): array
     {
         $groups = [];
         $ptr    = $firstOpener;
 
-        while (($tokens[$ptr] ?? null) !== null && $tokens[$ptr]['code'] === T_ATTRIBUTE) {
+        do {
             $closer = $tokens[$ptr]['attribute_closer'];
             assert(is_int($closer));
 
-            $name     = $this->resolveGroupName($tokens, $ptr);
+            $namePtr = $phpcsFile->findNext(self::NAME_TOKENS, $ptr, $closer);
+            assert($namePtr !== false);
+
+            $name = $tokens[$namePtr]['content'];
+            assert(is_string($name));
+
             $groups[] = [
                 'name'  => $name,
                 'start' => $ptr,
                 'end'   => $closer,
             ];
 
-            $next = $closer + 1;
-
-            while (($tokens[$next] ?? null) !== null && $tokens[$next]['code'] === T_WHITESPACE) {
-                ++$next;
-            }
-
-            if (($tokens[$next] ?? null) === null || $tokens[$next]['code'] !== T_ATTRIBUTE) {
-                break;
-            }
-
-            $ptr = $next;
-        }
+            $ptr = $phpcsFile->findNext(T_WHITESPACE, $closer + 1, null, true);
+        } while ($ptr !== false && $tokens[$ptr]['code'] === T_ATTRIBUTE);
 
         return $groups;
     }
 
     /**
+     * Collects the attributes of one group; each attribute runs from its name
+     * to the token before the next top-level comma or the group closer.
+     *
      * @param array<int, array<string, mixed>> $tokens
      *
      * @return list<AttributeInfo>
      */
-    private function collectIntraGroupAttributes(array $tokens, int $opener, int $closer): array
+    private function collectIntraGroupAttributes(File $phpcsFile, array $tokens, int $opener, int $closer): array
     {
         $attributes = [];
-        $ptr        = $opener + 1;
+        $ptr        = $opener;
 
-        while ($ptr < $closer) {
-            while ($ptr < $closer && $tokens[$ptr]['code'] === T_WHITESPACE) {
-                ++$ptr;
-            }
-
-            if ($ptr >= $closer) {
-                break;
-            }
-
-            $name  = $this->resolveAttributeName($tokens, $ptr);
+        while (($ptr = $phpcsFile->findNext(self::NAME_TOKENS, $ptr, $closer)) !== false) {
             $start = $ptr;
+            $name  = $tokens[$ptr]['content'];
+            assert(is_string($name));
 
-            if ($name === '') {
-                ++$ptr;
-
-                continue;
-            }
-
-            // Advance to comma or closer to find end of this attribute.
             $depth = 0;
 
             while ($ptr < $closer) {
@@ -197,24 +167,32 @@ final class AttributeOrderSniff implements Sniff
                 ++$ptr;
             }
 
-            $end          = $ptr - 1;
             $attributes[] = [
                 'name'  => $name,
                 'start' => $start,
-                'end'   => $end,
+                'end'   => $ptr - 1,
             ];
-            if ($ptr >= $closer) {
-                continue;
-            }
-
-            if ($tokens[$ptr]['code'] !== T_COMMA) {
-                continue;
-            }
-
-            ++$ptr;
         }
 
         return $attributes;
+    }
+
+    /**
+     * Returns the position of the first attribute whose name differs from the
+     * expected order, or null when the order is correct.
+     *
+     * @param list<AttributeInfo> $actual
+     * @param list<AttributeInfo> $expected
+     */
+    private function findFirstMismatch(array $actual, array $expected): int|null
+    {
+        foreach ($actual as $i => $attribute) {
+            if ($attribute['name'] !== $expected[$i]['name']) {
+                return $i;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -302,81 +280,35 @@ final class AttributeOrderSniff implements Sniff
     }
 
     /** @param array<int, array<string, mixed>> $tokens */
-    private function hasPrecedingAttributeGroup(array $tokens, int $stackPtr): bool
+    private function hasPrecedingAttributeGroup(File $phpcsFile, array $tokens, int $stackPtr): bool
     {
-        $ptr = $stackPtr - 1;
+        $previous = $phpcsFile->findPrevious(T_WHITESPACE, $stackPtr - 1, null, true);
 
-        while ($ptr >= 0 && $tokens[$ptr]['code'] === T_WHITESPACE) {
-            --$ptr;
-        }
-
-        return $ptr >= 0 && $tokens[$ptr]['code'] === T_ATTRIBUTE_END;
-    }
-
-    /**
-     * PHP 8 tokenizes `ORM\Entity` as a single T_NAME_QUALIFIED token and
-     * `\Foo\Bar` as T_NAME_FULLY_QUALIFIED; PHPCS 4 keeps those tokens
-     * instead of splitting them into T_STRING / T_NS_SEPARATOR.
-     *
-     * @param array<int, array<string, mixed>> $tokens
-     */
-    private function isNameToken(array $tokens, int $ptr): bool
-    {
-        return in_array(
-            $tokens[$ptr]['code'],
-            [T_STRING, T_NS_SEPARATOR, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE],
-            true,
-        );
+        return $previous !== false && $tokens[$previous]['code'] === T_ATTRIBUTE_END;
     }
 
     #[Override]
-    public function process(File $phpcsFile, int $stackPtr): int
+    public function process(File $phpcsFile, int $stackPtr): void
     {
         /** @var array<int, array<string, mixed>> $tokens */
         $tokens = $phpcsFile->getTokens();
 
         // Skip if this is not the first attribute group in a sequence.
-        if ($this->hasPrecedingAttributeGroup($tokens, $stackPtr)) {
-            return $stackPtr + 1;
+        if ($this->hasPrecedingAttributeGroup($phpcsFile, $tokens, $stackPtr)) {
+            return;
         }
 
-        $groups = $this->collectConsecutiveGroups($tokens, $stackPtr);
+        $groups   = $this->collectConsecutiveGroups($phpcsFile, $tokens, $stackPtr);
+        $expected = $this->sortByName($groups);
+        $i        = $this->findFirstMismatch($groups, $expected);
 
-        if (count($groups) <= 1) {
-            // Single group — check intra-group ordering instead.
-            $this->checkIntraGroupOrder($phpcsFile, $tokens, $stackPtr);
-
-            return $stackPtr + 1;
-        }
-
-        $expected = $groups;
-
-        usort(
-            $expected,
-            /**
-             * @param AttributeInfo $a
-             * @param AttributeInfo $b
-             */
-            static fn (array $a, array $b): int => strtolower($a['name']) <=> strtolower($b['name']),
-        );
-
-        $isCorrect = true;
-
-        for ($i = 0, $count = count($groups); $i < $count; ++$i) {
-            if ($groups[$i]['name'] !== $expected[$i]['name']) {
-                $isCorrect = false;
-
-                break;
-            }
-        }
-
-        if ($isCorrect) {
+        if ($i === null) {
             // Groups are sorted — still check within each group.
             foreach ($groups as $group) {
                 $this->checkIntraGroupOrder($phpcsFile, $tokens, $group['start']);
             }
 
-            return $stackPtr + 1;
+            return;
         }
 
         $fix = $phpcsFile->addFixableError(
@@ -389,11 +321,11 @@ final class AttributeOrderSniff implements Sniff
             self::CODE_INCORRECT_ORDER,
         );
 
-        if ($fix) {
-            $this->fixGroupOrder($phpcsFile, $tokens, $groups, $expected);
+        if (! $fix) {
+            return;
         }
 
-        return $stackPtr + 1;
+        $this->fixGroupOrder($phpcsFile, $tokens, $groups, $expected);
     }
 
     /** @return list<int|string> */
@@ -403,31 +335,22 @@ final class AttributeOrderSniff implements Sniff
         return [T_ATTRIBUTE];
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function resolveAttributeName(array $tokens, int $from): string
+    /**
+     * @param list<AttributeInfo> $attributes
+     *
+     * @return list<AttributeInfo>
+     */
+    private function sortByName(array $attributes): array
     {
-        $ptr = $from;
+        usort(
+            $attributes,
+            /**
+             * @param AttributeInfo $a
+             * @param AttributeInfo $b
+             */
+            static fn (array $a, array $b): int => strtolower($a['name']) <=> strtolower($b['name']),
+        );
 
-        while (($tokens[$ptr] ?? null) !== null && $tokens[$ptr]['code'] === T_WHITESPACE) {
-            ++$ptr;
-        }
-
-        $name = '';
-
-        while (($tokens[$ptr] ?? null) !== null && $this->isNameToken($tokens, $ptr)) {
-            $content = $tokens[$ptr]['content'];
-            assert(is_string($content));
-
-            $name .= $content;
-            ++$ptr;
-        }
-
-        return $name;
-    }
-
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function resolveGroupName(array $tokens, int $opener): string
-    {
-        return $this->resolveAttributeName($tokens, $opener + 1);
+        return $attributes;
     }
 }

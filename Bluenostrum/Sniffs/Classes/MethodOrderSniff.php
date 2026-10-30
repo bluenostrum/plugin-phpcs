@@ -47,7 +47,6 @@ use const T_WHITESPACE;
  *     funcPtr: int,
  *     name: string,
  *     isConstructor: bool,
- *     blockStart: int,
  *     blockEnd: int,
  *     contentStart: int,
  * }
@@ -55,7 +54,6 @@ use const T_WHITESPACE;
  *     funcPtr: int,
  *     name: string,
  *     isConstructor: bool,
- *     blockStart: int,
  *     blockEnd: int,
  *     contentStart: int,
  * }
@@ -64,29 +62,24 @@ final class MethodOrderSniff implements Sniff
 {
     public const string CODE_INCORRECT_ORDER = 'IncorrectMethodOrder';
 
+    private const array MODIFIER_CODES = [T_PUBLIC, T_PROTECTED, T_PRIVATE, T_STATIC, T_FINAL, T_ABSTRACT];
+
     /**
      * @param array<int, array<string, mixed>> $tokens
      *
      * @return MethodInfo
      */
-    private function buildMethodInfo(array $tokens, int $funcPtr, string $name): array
+    private function buildMethodInfo(File $phpcsFile, array $tokens, int $funcPtr, string $name): array
     {
-        /** @var array{has_body: bool} $props */
-        $props    = [
-            'has_body' => ($tokens[$funcPtr]['scope_closer'] ?? null) !== null,
-        ];
-        $blockEnd = $this->findBlockEnd($tokens, $funcPtr, $props);
+        $contentStart = $phpcsFile->findFirstOnLine([], $this->findBlockStart($tokens, $funcPtr), true);
+        assert(is_int($contentStart));
 
         return [
             'funcPtr'       => $funcPtr,
             'name'          => $name,
             'isConstructor' => $name === '__construct',
-            'blockStart'    => $this->findBlockStart($tokens, $funcPtr),
-            'blockEnd'      => $blockEnd,
-            'contentStart'  => $this->findContentStart(
-                $tokens,
-                $this->findBlockStart($tokens, $funcPtr),
-            ),
+            'blockEnd'      => $this->findBlockEnd($tokens, $funcPtr),
+            'contentStart'  => $contentStart,
         ];
     }
 
@@ -105,30 +98,19 @@ final class MethodOrderSniff implements Sniff
              * @param MethodInfo $a
              * @param MethodInfo $b
              */
-            static function (array $a, array $b): int {
-                if ($a['isConstructor']) {
-                    return -1;
-                }
-
-                if ($b['isConstructor']) {
-                    return 1;
-                }
-
-                return strtolower($a['name']) <=> strtolower($b['name']);
-            },
+            static fn (array $a, array $b): int => [! $a['isConstructor'], strtolower($a['name'])]
+                <=> [! $b['isConstructor'], strtolower($b['name'])],
         );
 
         return $sorted;
     }
 
-    /**
-     * @param array<int, array<string, mixed>> $tokens
-     * @param array{has_body: bool}            $props
-     */
-    private function findBlockEnd(array $tokens, int $funcPtr, array $props): int
+    /** @param array<int, array<string, mixed>> $tokens */
+    private function findBlockEnd(array $tokens, int $funcPtr): int
     {
-        if ($props['has_body']) {
-            $closer = $tokens[$funcPtr]['scope_closer'];
+        $closer = $tokens[$funcPtr]['scope_closer'] ?? null;
+
+        if ($closer !== null) {
             assert(is_int($closer));
 
             return $closer;
@@ -137,7 +119,7 @@ final class MethodOrderSniff implements Sniff
         $parenCloser = $tokens[$funcPtr]['parenthesis_closer'];
         assert(is_int($parenCloser));
 
-        $ptr = $parenCloser + 1;
+        $ptr = $parenCloser;
 
         while (($tokens[$ptr] ?? null) !== null && $tokens[$ptr]['code'] !== T_SEMICOLON) {
             ++$ptr;
@@ -149,37 +131,17 @@ final class MethodOrderSniff implements Sniff
     /** @param array<int, array<string, mixed>> $tokens */
     private function findBlockStart(array $tokens, int $funcPtr): int
     {
-        $ptr           = $funcPtr;
-        $modifierCodes = [T_PUBLIC, T_PROTECTED, T_PRIVATE, T_STATIC, T_FINAL, T_ABSTRACT];
+        $ptr  = $funcPtr;
+        $prev = $this->previousNonWhitespace($tokens, $ptr);
 
-        while ($ptr > 0) {
-            $prev = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
-
-            if (! in_array($tokens[$prev]['code'], $modifierCodes, true)) {
-                break;
-            }
-
-            $ptr = $prev;
+        while (in_array($tokens[$prev]['code'], self::MODIFIER_CODES, true)) {
+            $ptr  = $prev;
+            $prev = $this->previousNonWhitespace($tokens, $ptr);
         }
 
         $ptr = $this->skipLeadingAttributes($tokens, $ptr);
 
         return $this->skipLeadingDocblock($tokens, $ptr);
-    }
-
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function findContentStart(array $tokens, int $blockStart): int
-    {
-        $line = $tokens[$blockStart]['line'];
-        assert(is_int($line));
-
-        $ptr = $blockStart;
-
-        while ($ptr > 0 && $tokens[$ptr - 1]['line'] === $line) {
-            --$ptr;
-        }
-
-        return $ptr;
     }
 
     /**
@@ -234,14 +196,28 @@ final class MethodOrderSniff implements Sniff
         return $content;
     }
 
+    /**
+     * Returns the closest token before the given one that is not whitespace.
+     *
+     * @param array<int, array<string, mixed>> $tokens
+     */
+    private function previousNonWhitespace(array $tokens, int $ptr): int
+    {
+        do {
+            --$ptr;
+        } while ($tokens[$ptr]['code'] === T_WHITESPACE);
+
+        return $ptr;
+    }
+
     #[Override]
-    public function process(File $phpcsFile, int $stackPtr): int
+    public function process(File $phpcsFile, int $stackPtr): void
     {
         /** @var array<int, array<string, mixed>> $tokens */
         $tokens = $phpcsFile->getTokens();
 
         if (($tokens[$stackPtr]['scope_opener'] ?? null) === null) {
-            return $stackPtr + 1;
+            return;
         }
 
         $classOpener = $tokens[$stackPtr]['scope_opener'];
@@ -255,39 +231,22 @@ final class MethodOrderSniff implements Sniff
         $methods = [];
         $ptr     = $classOpener;
 
-        while ($ptr < $classCloser) {
-            $nextFunc = $phpcsFile->findNext(T_FUNCTION, $ptr + 1, $classCloser);
-
-            if ($nextFunc === false) {
-                break;
-            }
-
-            if ($tokens[$nextFunc]['level'] !== $classLevel + 1) {
-                $ptr = $nextFunc;
-
+        while (($ptr = $phpcsFile->findNext(T_FUNCTION, $ptr + 1, $classCloser)) !== false) {
+            if ($tokens[$ptr]['level'] !== $classLevel + 1) {
                 continue;
             }
 
-            $name = $phpcsFile->getDeclarationName($nextFunc);
+            $name = $phpcsFile->getDeclarationName($ptr);
 
             if ($name === '') {
-                $ptr = $nextFunc;
-
                 continue;
             }
 
-            $method    = $this->buildMethodInfo($tokens, $nextFunc, $name);
-            $methods[] = $method;
-            $ptr       = $method['blockEnd'];
-        }
-
-        if (count($methods) <= 1) {
-            return $stackPtr + 1;
+            $methods[] = $this->buildMethodInfo($phpcsFile, $tokens, $ptr, $name);
         }
 
         $expected = $this->computeExpectedOrder($methods);
 
-        // Compare by funcPtr identity — avoids name collisions
         $isCorrect = true;
 
         for ($i = 0, $count = count($methods); $i < $count; ++$i) {
@@ -299,7 +258,7 @@ final class MethodOrderSniff implements Sniff
         }
 
         if ($isCorrect) {
-            return $stackPtr + 1;
+            return;
         }
 
         $fix = $phpcsFile->addFixableError(
@@ -312,11 +271,11 @@ final class MethodOrderSniff implements Sniff
             self::CODE_INCORRECT_ORDER,
         );
 
-        if ($fix) {
-            $this->fixOrder($phpcsFile, $methods, $expected);
+        if (! $fix) {
+            return;
         }
 
-        return $stackPtr + 1;
+        $this->fixOrder($phpcsFile, $methods, $expected);
     }
 
     /** @return list<int|string> */
@@ -327,29 +286,16 @@ final class MethodOrderSniff implements Sniff
     }
 
     /** @param array<int, array<string, mixed>> $tokens */
-    private function skipBackwardsOverWhitespace(array $tokens, int $ptr): int
-    {
-        while ($ptr > 0 && $tokens[$ptr]['code'] === T_WHITESPACE) {
-            --$ptr;
-        }
-
-        return $ptr;
-    }
-
-    /** @param array<int, array<string, mixed>> $tokens */
     private function skipLeadingAttributes(array $tokens, int $ptr): int
     {
-        while ($ptr > 0) {
-            $check = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
+        $check = $this->previousNonWhitespace($tokens, $ptr);
 
-            if ($tokens[$check]['code'] !== T_ATTRIBUTE_END) {
-                break;
-            }
-
+        while ($tokens[$check]['code'] === T_ATTRIBUTE_END) {
             $opener = $tokens[$check]['attribute_opener'];
             assert(is_int($opener));
 
-            $ptr = $opener;
+            $ptr   = $opener;
+            $check = $this->previousNonWhitespace($tokens, $ptr);
         }
 
         return $ptr;
@@ -358,7 +304,7 @@ final class MethodOrderSniff implements Sniff
     /** @param array<int, array<string, mixed>> $tokens */
     private function skipLeadingDocblock(array $tokens, int $ptr): int
     {
-        $check = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
+        $check = $this->previousNonWhitespace($tokens, $ptr);
 
         if ($tokens[$check]['code'] === T_DOC_COMMENT_CLOSE_TAG) {
             $opener = $tokens[$check]['comment_opener'];

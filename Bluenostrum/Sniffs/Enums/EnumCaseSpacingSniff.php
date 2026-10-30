@@ -12,7 +12,6 @@ use function assert;
 use function count;
 use function is_int;
 use function is_string;
-use function rtrim;
 
 use const T_ATTRIBUTE_END;
 use const T_DOC_COMMENT_CLOSE_TAG;
@@ -60,7 +59,7 @@ final class EnumCaseSpacingSniff implements Sniff
                 continue;
             }
 
-            $semicolon = $phpcsFile->findNext(T_SEMICOLON, $casePtr + 1, $closer);
+            $semicolon = $phpcsFile->findNext(T_SEMICOLON, $casePtr, $closer);
 
             if ($semicolon === false) {
                 break;
@@ -123,7 +122,7 @@ final class EnumCaseSpacingSniff implements Sniff
         $content = $tokens[$first]['content'];
         assert(is_string($content));
 
-        return rtrim($content, "\r\n");
+        return $content;
     }
 
     /** @param array<int, array<string, mixed>> $tokens */
@@ -148,13 +147,13 @@ final class EnumCaseSpacingSniff implements Sniff
     }
 
     #[Override]
-    public function process(File $phpcsFile, int $stackPtr): int
+    public function process(File $phpcsFile, int $stackPtr): void
     {
         /** @var array<int, array<string, mixed>> $tokens */
         $tokens = $phpcsFile->getTokens();
 
         if (($tokens[$stackPtr]['scope_opener'] ?? null) === null) {
-            return $stackPtr + 1;
+            return;
         }
 
         $cases = $this->collectCases($phpcsFile, $tokens, $stackPtr);
@@ -194,8 +193,6 @@ final class EnumCaseSpacingSniff implements Sniff
 
             $this->fixSpacing($phpcsFile, $tokens, $regionStart, $regionEnd, $blockStart);
         }
-
-        return $stackPtr + 1;
     }
 
     /** @return list<int|string> */
@@ -208,7 +205,7 @@ final class EnumCaseSpacingSniff implements Sniff
     /** @param array<int, array<string, mixed>> $tokens */
     private function skipBackwardsOverWhitespace(array $tokens, int $ptr): int
     {
-        while ($ptr > 0 && $tokens[$ptr]['code'] === T_WHITESPACE) {
+        while ($tokens[$ptr]['code'] === T_WHITESPACE) {
             --$ptr;
         }
 
@@ -218,17 +215,14 @@ final class EnumCaseSpacingSniff implements Sniff
     /** @param array<int, array<string, mixed>> $tokens */
     private function skipLeadingAttributes(array $tokens, int $ptr): int
     {
-        while ($ptr > 0) {
-            $check = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
+        $check = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
 
-            if ($tokens[$check]['code'] !== T_ATTRIBUTE_END) {
-                break;
-            }
-
+        while ($tokens[$check]['code'] === T_ATTRIBUTE_END) {
             $opener = $tokens[$check]['attribute_opener'];
             assert(is_int($opener));
 
-            $ptr = $opener;
+            $ptr   = $opener;
+            $check = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
         }
 
         return $ptr;

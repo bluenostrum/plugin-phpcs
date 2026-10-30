@@ -13,15 +13,12 @@ use function is_int;
 use function is_string;
 use function preg_match;
 use function sprintf;
-use function strlen;
 use function substr;
 
-use const T_COLON;
 use const T_CONSTANT_ENCAPSED_STRING;
 use const T_ENUM;
 use const T_ENUM_CASE;
 use const T_EQUAL;
-use const T_SEMICOLON;
 use const T_STRING;
 use const T_WHITESPACE;
 
@@ -41,12 +38,10 @@ final class EnumValueSnakeCaseSniff implements Sniff
      *
      * @param array<int, array<string, mixed>> $tokens
      */
-    private function checkValue(File $phpcsFile, array $tokens, int $casePtr, int $closer): void
+    private function checkValue(File $phpcsFile, array $tokens, int $casePtr): void
     {
-        $semicolon = $phpcsFile->findNext(T_SEMICOLON, $casePtr + 1, $closer);
-        $end       = $semicolon === false ? $closer : $semicolon;
-
-        $equalPtr = $phpcsFile->findNext(T_EQUAL, $casePtr + 1, $end);
+        $end      = $phpcsFile->findEndOfStatement($casePtr);
+        $equalPtr = $phpcsFile->findNext(T_EQUAL, $casePtr, $end);
 
         if ($equalPtr === false) {
             return;
@@ -61,9 +56,9 @@ final class EnumValueSnakeCaseSniff implements Sniff
         $raw = $tokens[$valuePtr]['content'];
         assert(is_string($raw));
 
-        $value = strlen($raw) < 2 ? $raw : substr($raw, 1, -1);
+        $value = substr($raw, 1, -1);
 
-        if (preg_match('/^[a-z0-9]+(_[a-z0-9]+)*$/D', $value) === 1) {
+        if (preg_match('/^[a-z0-9]+(_[a-z0-9]+)*\z/', $value) === 1) {
             return;
         }
 
@@ -75,39 +70,22 @@ final class EnumValueSnakeCaseSniff implements Sniff
     }
 
     /**
-     * Returns the scalar backing type ('string' or 'int') of the enum, or null
-     * when the enum is not backed.
-     *
-     * @param array<int, array<string, mixed>> $tokens
+     * The backing type is the only token between the enum keyword and its
+     * body that can hold the reserved type name `string`.
      */
-    private function getBackingType(File $phpcsFile, array $tokens, int $stackPtr, int $opener): string|null
+    private function isStringBacked(File $phpcsFile, int $stackPtr, int $opener): bool
     {
-        $colon = $phpcsFile->findNext(T_COLON, $stackPtr + 1, $opener);
-
-        if ($colon === false) {
-            return null;
-        }
-
-        $typePtr = $phpcsFile->findNext(T_WHITESPACE, $colon + 1, $opener, true);
-
-        if ($typePtr === false || $tokens[$typePtr]['code'] !== T_STRING) {
-            return null;
-        }
-
-        $type = $tokens[$typePtr]['content'];
-        assert(is_string($type));
-
-        return $type;
+        return $phpcsFile->findNext(T_STRING, $stackPtr, $opener, value: 'string') !== false;
     }
 
     #[Override]
-    public function process(File $phpcsFile, int $stackPtr): int
+    public function process(File $phpcsFile, int $stackPtr): void
     {
         /** @var array<int, array<string, mixed>> $tokens */
         $tokens = $phpcsFile->getTokens();
 
         if (($tokens[$stackPtr]['scope_opener'] ?? null) === null) {
-            return $stackPtr + 1;
+            return;
         }
 
         $opener = $tokens[$stackPtr]['scope_opener'];
@@ -115,18 +93,15 @@ final class EnumValueSnakeCaseSniff implements Sniff
         assert(is_int($opener));
         assert(is_int($closer));
 
-        if ($this->getBackingType($phpcsFile, $tokens, $stackPtr, $opener) !== 'string') {
-            return $stackPtr + 1;
+        if (! $this->isStringBacked($phpcsFile, $stackPtr, $opener)) {
+            return;
         }
 
         $ptr = $opener;
 
-        while (($casePtr = $phpcsFile->findNext(T_ENUM_CASE, $ptr + 1, $closer)) !== false) {
-            $ptr = $casePtr;
-            $this->checkValue($phpcsFile, $tokens, $casePtr, $closer);
+        while (($ptr = $phpcsFile->findNext(T_ENUM_CASE, $ptr + 1, $closer)) !== false) {
+            $this->checkValue($phpcsFile, $tokens, $ptr);
         }
-
-        return $stackPtr + 1;
     }
 
     /** @return list<int|string> */

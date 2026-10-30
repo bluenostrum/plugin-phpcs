@@ -30,13 +30,13 @@ final class EnumCaseUppercaseSniff implements Sniff
     public const string CODE_NOT_UPPERCASE = 'NotUppercase';
 
     #[Override]
-    public function process(File $phpcsFile, int $stackPtr): int
+    public function process(File $phpcsFile, int $stackPtr): void
     {
         /** @var array<int, array<string, mixed>> $tokens */
         $tokens = $phpcsFile->getTokens();
 
         if (($tokens[$stackPtr]['scope_opener'] ?? null) === null) {
-            return $stackPtr + 1;
+            return;
         }
 
         $opener = $tokens[$stackPtr]['scope_opener'];
@@ -48,7 +48,7 @@ final class EnumCaseUppercaseSniff implements Sniff
 
         while (($casePtr = $phpcsFile->findNext(T_ENUM_CASE, $ptr + 1, $closer)) !== false) {
             $ptr     = $casePtr;
-            $namePtr = $phpcsFile->findNext(T_STRING, $casePtr + 1, $closer);
+            $namePtr = $phpcsFile->findNext(T_STRING, $casePtr, $closer);
 
             if ($namePtr === false) {
                 continue;
@@ -57,7 +57,7 @@ final class EnumCaseUppercaseSniff implements Sniff
             $name = $tokens[$namePtr]['content'];
             assert(is_string($name));
 
-            if (preg_match('/^[A-Z][A-Z0-9_]*$/D', $name) === 1) {
+            if (preg_match('/^[A-Z][A-Z0-9_]*\z/', $name) === 1) {
                 continue;
             }
 
@@ -67,8 +67,6 @@ final class EnumCaseUppercaseSniff implements Sniff
                 self::CODE_NOT_UPPERCASE,
             );
         }
-
-        return $stackPtr + 1;
     }
 
     /** @return list<int|string> */

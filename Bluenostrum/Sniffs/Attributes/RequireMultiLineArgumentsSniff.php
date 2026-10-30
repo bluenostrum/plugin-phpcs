@@ -17,9 +17,8 @@ use function in_array;
 use function is_int;
 use function is_string;
 use function ltrim;
-use function min;
+use function max;
 use function sprintf;
-use function str_contains;
 use function str_repeat;
 use function strlen;
 use function substr;
@@ -96,7 +95,7 @@ final class RequireMultiLineArgumentsSniff implements Sniff
             count($arguments),
         );
 
-        if ($this->containsComment($tokens, $attribute['opener'], $attribute['closer'])) {
+        if ($this->containsComment($phpcsFile, $attribute['opener'], $attribute['closer'])) {
             $phpcsFile->addError($message, $attribute['nameStart'], $code);
 
             return;
@@ -173,38 +172,24 @@ final class RequireMultiLineArgumentsSniff implements Sniff
         $attributes = [];
         $ptr        = $groupOpener + 1;
 
-        while ($ptr < $groupCloser) {
-            $code = $tokens[$ptr]['code'];
-            assert(is_int($code) || is_string($code));
-
-            if ($code === T_COMMA || (Tokens::EMPTY_TOKENS[$code] ?? null) !== null) {
-                ++$ptr;
-
-                continue;
-            }
-
-            $nameStart = $ptr;
-            $name      = '';
-
-            while ($ptr < $groupCloser && $this->isNameToken($tokens, $ptr)) {
-                $content = $tokens[$ptr]['content'];
-                assert(is_string($content));
-
-                $name .= $content;
-                ++$ptr;
-            }
-
-            if ($name === '') {
+        while ($ptr !== $groupCloser) {
+            if (! $this->isNameToken($tokens, $ptr)) {
                 $ptr = $this->skipNested($tokens, $ptr) + 1;
 
                 continue;
             }
 
-            while ($ptr < $groupCloser && $tokens[$ptr]['code'] === T_WHITESPACE) {
+            $nameStart = $ptr;
+            $name      = $tokens[$ptr]['content'];
+            assert(is_string($name));
+
+            ++$ptr;
+
+            while ($tokens[$ptr]['code'] === T_WHITESPACE) {
                 ++$ptr;
             }
 
-            if ($ptr >= $groupCloser || $tokens[$ptr]['code'] !== T_OPEN_PARENTHESIS) {
+            if ($tokens[$ptr]['code'] !== T_OPEN_PARENTHESIS) {
                 continue;
             }
 
@@ -217,25 +202,15 @@ final class RequireMultiLineArgumentsSniff implements Sniff
                 'closer'    => $closer,
             ];
 
-            $ptr = $closer + 1;
+            $ptr = $closer;
         }
 
         return $attributes;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function containsComment(array $tokens, int $opener, int $closer): bool
+    private function containsComment(File $phpcsFile, int $opener, int $closer): bool
     {
-        for ($ptr = $opener + 1; $ptr < $closer; ++$ptr) {
-            $code = $tokens[$ptr]['code'];
-            assert(is_int($code) || is_string($code));
-
-            if ((Tokens::COMMENT_TOKENS[$code] ?? null) !== null) {
-                return true;
-            }
-        }
-
-        return false;
+        return $phpcsFile->findNext(Tokens::COMMENT_TOKENS, $opener, $closer) !== false;
     }
 
     /**
@@ -351,7 +326,7 @@ final class RequireMultiLineArgumentsSniff implements Sniff
     }
 
     #[Override]
-    public function process(File $phpcsFile, int $stackPtr): int
+    public function process(File $phpcsFile, int $stackPtr): void
     {
         /** @var array<int, array<string, mixed>> $tokens */
         $tokens = $phpcsFile->getTokens();
@@ -361,8 +336,6 @@ final class RequireMultiLineArgumentsSniff implements Sniff
         foreach ($this->collectAttributes($tokens, $stackPtr, $groupCloser) as $attribute) {
             $this->checkAttribute($phpcsFile, $tokens, $attribute);
         }
-
-        return $stackPtr + 1;
     }
 
     /** @return list<int|string> */
@@ -377,10 +350,6 @@ final class RequireMultiLineArgumentsSniff implements Sniff
      */
     private function reindent(string $content, int $delta): string
     {
-        if ($delta === 0 || ! str_contains($content, "\n")) {
-            return $content;
-        }
-
         $lines = explode("\n", $content);
 
         foreach ($lines as $index => $line) {
@@ -388,14 +357,8 @@ final class RequireMultiLineArgumentsSniff implements Sniff
                 continue;
             }
 
-            if ($delta > 0) {
-                $lines[$index] = str_repeat(' ', $delta) . $line;
-
-                continue;
-            }
-
             $leading       = strlen($line) - strlen(ltrim($line, ' '));
-            $lines[$index] = substr($line, min($leading, -$delta));
+            $lines[$index] = str_repeat(' ', max(0, $leading + $delta)) . substr($line, $leading);
         }
 
         return implode("\n", $lines);
@@ -411,7 +374,7 @@ final class RequireMultiLineArgumentsSniff implements Sniff
     {
         $token = $tokens[$ptr];
 
-        if ($token['code'] === T_OPEN_PARENTHESIS && ($token['parenthesis_closer'] ?? null) !== null) {
+        if ($token['code'] === T_OPEN_PARENTHESIS) {
             return $this->intAt($tokens, $ptr, 'parenthesis_closer');
         }
 
@@ -419,19 +382,11 @@ final class RequireMultiLineArgumentsSniff implements Sniff
             return $this->intAt($tokens, $ptr, 'attribute_closer');
         }
 
-        if (
-            ($token['bracket_opener'] ?? null) !== null
-            && ($token['bracket_closer'] ?? null) !== null
-            && $token['bracket_opener'] === $ptr
-        ) {
+        if (($token['bracket_opener'] ?? null) === $ptr) {
             return $this->intAt($tokens, $ptr, 'bracket_closer');
         }
 
-        if (
-            ($token['scope_opener'] ?? null) !== null
-            && ($token['scope_closer'] ?? null) !== null
-            && $token['scope_opener'] === $ptr
-        ) {
+        if (($token['scope_opener'] ?? null) === $ptr) {
             return $this->intAt($tokens, $ptr, 'scope_closer');
         }
 

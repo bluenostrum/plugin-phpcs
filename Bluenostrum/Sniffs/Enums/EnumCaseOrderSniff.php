@@ -55,15 +55,16 @@ final class EnumCaseOrderSniff implements Sniff
      *
      * @return CaseInfo
      */
-    private function buildCaseInfo(array $tokens, int $casePtr, int $blockEnd, string $name): array
+    private function buildCaseInfo(File $phpcsFile, array $tokens, int $casePtr, int $blockEnd, string $name): array
     {
-        $blockStart = $this->findBlockStart($tokens, $casePtr);
+        $contentStart = $phpcsFile->findFirstOnLine([], $this->findBlockStart($tokens, $casePtr), true);
+        assert(is_int($contentStart));
 
         return [
             'casePtr'      => $casePtr,
             'name'         => $name,
             'blockEnd'     => $blockEnd,
-            'contentStart' => $this->findContentStart($tokens, $blockStart),
+            'contentStart' => $contentStart,
         ];
     }
 
@@ -94,21 +95,6 @@ final class EnumCaseOrderSniff implements Sniff
         $ptr = $this->skipLeadingAttributes($tokens, $casePtr);
 
         return $this->skipLeadingDocblock($tokens, $ptr);
-    }
-
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function findContentStart(array $tokens, int $blockStart): int
-    {
-        $line = $tokens[$blockStart]['line'];
-        assert(is_int($line));
-
-        $ptr = $blockStart;
-
-        while ($ptr > 0 && $tokens[$ptr - 1]['line'] === $line) {
-            --$ptr;
-        }
-
-        return $ptr;
     }
 
     /**
@@ -163,56 +149,55 @@ final class EnumCaseOrderSniff implements Sniff
         return $content;
     }
 
+    /**
+     * Returns the closest token before the given one that is not whitespace.
+     *
+     * @param array<int, array<string, mixed>> $tokens
+     */
+    private function previousNonWhitespace(array $tokens, int $ptr): int
+    {
+        do {
+            --$ptr;
+        } while ($tokens[$ptr]['code'] === T_WHITESPACE);
+
+        return $ptr;
+    }
+
     #[Override]
-    public function process(File $phpcsFile, int $stackPtr): int
+    public function process(File $phpcsFile, int $stackPtr): void
     {
         /** @var array<int, array<string, mixed>> $tokens */
         $tokens = $phpcsFile->getTokens();
 
         if (($tokens[$stackPtr]['scope_opener'] ?? null) === null) {
-            return $stackPtr + 1;
+            return;
         }
 
-        $opener    = $tokens[$stackPtr]['scope_opener'];
-        $closer    = $tokens[$stackPtr]['scope_closer'];
-        $enumLevel = $tokens[$stackPtr]['level'];
+        $opener = $tokens[$stackPtr]['scope_opener'];
+        $closer = $tokens[$stackPtr]['scope_closer'];
         assert(is_int($opener));
         assert(is_int($closer));
-        assert(is_int($enumLevel));
 
-        $cases = [];
-        $ptr   = $opener;
+        $cases   = [];
+        $casePtr = $opener;
 
-        while (($casePtr = $phpcsFile->findNext(T_ENUM_CASE, $ptr + 1, $closer)) !== false) {
-            $ptr = $casePtr;
-
-            if ($tokens[$casePtr]['level'] !== $enumLevel + 1) {
-                continue;
-            }
-
-            $semicolon = $phpcsFile->findNext(T_SEMICOLON, $casePtr + 1, $closer);
+        while (($casePtr = $phpcsFile->findNext(T_ENUM_CASE, $casePtr + 1, $closer)) !== false) {
+            $semicolon = $phpcsFile->findNext(T_SEMICOLON, $casePtr, $closer);
 
             if ($semicolon === false) {
                 break;
             }
 
-            $namePtr = $phpcsFile->findNext(T_STRING, $casePtr + 1, $semicolon);
+            $namePtr = $phpcsFile->findNext(T_STRING, $casePtr, $semicolon);
 
             if ($namePtr === false) {
-                $ptr = $semicolon;
-
                 continue;
             }
 
             $name = $tokens[$namePtr]['content'];
             assert(is_string($name));
 
-            $cases[] = $this->buildCaseInfo($tokens, $casePtr, $semicolon, $name);
-            $ptr     = $semicolon;
-        }
-
-        if (count($cases) <= 1) {
-            return $stackPtr + 1;
+            $cases[] = $this->buildCaseInfo($phpcsFile, $tokens, $casePtr, $semicolon, $name);
         }
 
         $expected = $this->computeExpectedOrder($cases);
@@ -228,7 +213,7 @@ final class EnumCaseOrderSniff implements Sniff
         }
 
         if ($isCorrect) {
-            return $stackPtr + 1;
+            return;
         }
 
         $fix = $phpcsFile->addFixableError(
@@ -241,11 +226,11 @@ final class EnumCaseOrderSniff implements Sniff
             self::CODE_INCORRECT_ORDER,
         );
 
-        if ($fix) {
-            $this->fixOrder($phpcsFile, $cases, $expected);
+        if (! $fix) {
+            return;
         }
 
-        return $stackPtr + 1;
+        $this->fixOrder($phpcsFile, $cases, $expected);
     }
 
     /** @return list<int|string> */
@@ -256,29 +241,16 @@ final class EnumCaseOrderSniff implements Sniff
     }
 
     /** @param array<int, array<string, mixed>> $tokens */
-    private function skipBackwardsOverWhitespace(array $tokens, int $ptr): int
-    {
-        while ($ptr > 0 && $tokens[$ptr]['code'] === T_WHITESPACE) {
-            --$ptr;
-        }
-
-        return $ptr;
-    }
-
-    /** @param array<int, array<string, mixed>> $tokens */
     private function skipLeadingAttributes(array $tokens, int $ptr): int
     {
-        while ($ptr > 0) {
-            $check = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
+        $check = $this->previousNonWhitespace($tokens, $ptr);
 
-            if ($tokens[$check]['code'] !== T_ATTRIBUTE_END) {
-                break;
-            }
-
+        while ($tokens[$check]['code'] === T_ATTRIBUTE_END) {
             $opener = $tokens[$check]['attribute_opener'];
             assert(is_int($opener));
 
-            $ptr = $opener;
+            $ptr   = $opener;
+            $check = $this->previousNonWhitespace($tokens, $ptr);
         }
 
         return $ptr;
@@ -287,7 +259,7 @@ final class EnumCaseOrderSniff implements Sniff
     /** @param array<int, array<string, mixed>> $tokens */
     private function skipLeadingDocblock(array $tokens, int $ptr): int
     {
-        $check = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
+        $check = $this->previousNonWhitespace($tokens, $ptr);
 
         if ($tokens[$check]['code'] === T_DOC_COMMENT_CLOSE_TAG) {
             $opener = $tokens[$check]['comment_opener'];

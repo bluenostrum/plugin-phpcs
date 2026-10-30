@@ -10,13 +10,12 @@ use PHP_CodeSniffer\Sniffs\Sniff;
 use PHP_CodeSniffer\Util\Tokens;
 use Webmozart\Assert\Assert;
 
+use function array_slice;
 use function assert;
-use function count;
 use function in_array;
 use function is_int;
 use function is_string;
 use function ltrim;
-use function rtrim;
 
 use const T_AS;
 use const T_CLOSE_CURLY_BRACKET;
@@ -28,6 +27,7 @@ use const T_NAME_QUALIFIED;
 use const T_NAME_RELATIVE;
 use const T_OPEN_CURLY_BRACKET;
 use const T_OPEN_PARENTHESIS;
+use const T_OPEN_SHORT_ARRAY;
 use const T_OPEN_TAG;
 use const T_SEMICOLON;
 use const T_STRING;
@@ -61,7 +61,7 @@ final class AssertSniff implements Sniff
     /** @param array<int, array<string, mixed>> $tokens */
     private function checkBlankLineAfter(File $phpcsFile, array $tokens, int $parenClose): void
     {
-        $semicolon = $phpcsFile->findNext(T_SEMICOLON, $parenClose + 1);
+        $semicolon = $phpcsFile->findNext(T_SEMICOLON, $parenClose);
 
         if ($semicolon === false) {
             return;
@@ -106,7 +106,7 @@ final class AssertSniff implements Sniff
             return;
         }
 
-        if ($this->isMultiLine($tokens, $args, $parenOpen, $parenClose)) {
+        if ($this->isMultiLine($phpcsFile, $tokens, $args, $parenOpen, $parenClose)) {
             return;
         }
 
@@ -161,9 +161,8 @@ final class AssertSniff implements Sniff
      */
     private function collectArguments(array $tokens, int $parenOpen, int $parenClose): array
     {
-        $args     = [];
-        $argStart = null;
-        $argEnd   = null;
+        $args    = [];
+        $current = null;
 
         for ($i = $parenOpen + 1; $i < $parenClose; ++$i) {
             $code = $this->codeOf($tokens, $i);
@@ -173,26 +172,23 @@ final class AssertSniff implements Sniff
             }
 
             if ($code === T_COMMA) {
-                if ($argStart !== null && $argEnd !== null) {
-                    $args[] = [$argStart, $argEnd];
+                if ($current !== null) {
+                    $args[] = $current;
                 }
 
-                $argStart = null;
-                $argEnd   = null;
+                $current = null;
 
                 continue;
             }
 
             // Jump over any nested bracket so its commas don't split arguments.
-            $closer = $this->matchingCloser($tokens, $i);
-
-            $argStart ??= $i;
-            $argEnd     = $closer ?? $i;
-            $i          = $closer ?? $i;
+            $end     = $this->matchingCloser($tokens, $i) ?? $i;
+            $current = [$current[0] ?? $i, $end];
+            $i       = $end;
         }
 
-        if ($argStart !== null && $argEnd !== null) {
-            $args[] = [$argStart, $argEnd];
+        if ($current !== null) {
+            $args[] = $current;
         }
 
         return $args;
@@ -205,21 +201,23 @@ final class AssertSniff implements Sniff
      */
     private function findAssertAlias(File $phpcsFile, array $tokens): string|null
     {
-        $usePtr = $phpcsFile->findNext(T_USE, 0);
-
-        while ($usePtr !== false) {
-            $name      = null;
-            $alias     = null;
-            $sawAs     = false;
-            $ptr       = $usePtr + 1;
-            $semicolon = $phpcsFile->findNext(T_SEMICOLON, $ptr);
-
-            if ($semicolon === false) {
-                break;
+        foreach ($tokens as $usePtr => $useToken) {
+            if ($useToken['code'] !== T_USE) {
+                continue;
             }
 
-            for ($i = $ptr; $i < $semicolon; ++$i) {
-                $code = $this->codeOf($tokens, $i);
+            $semicolon = $phpcsFile->findNext(T_SEMICOLON, $usePtr);
+
+            if ($semicolon === false) {
+                return null;
+            }
+
+            $name  = null;
+            $alias = null;
+            $sawAs = false;
+
+            foreach (array_slice($tokens, $usePtr, $semicolon - $usePtr, true) as $ptr => $token) {
+                $code = $this->codeOf($tokens, $ptr);
 
                 if ($code === T_AS) {
                     $sawAs = true;
@@ -231,13 +229,11 @@ final class AssertSniff implements Sniff
                     continue;
                 }
 
-                $content = $tokens[$i]['content'];
+                $content = $token['content'];
                 assert(is_string($content));
 
                 if ($sawAs) {
                     $alias = $content;
-
-                    continue;
                 }
 
                 $name ??= $content;
@@ -246,8 +242,6 @@ final class AssertSniff implements Sniff
             if ($name !== null && ltrim($name, '\\') === self::ASSERT_FQN) {
                 return $alias ?? 'Assert';
             }
-
-            $usePtr = $phpcsFile->findNext(T_USE, $semicolon + 1);
         }
 
         return null;
@@ -270,7 +264,7 @@ final class AssertSniff implements Sniff
         $content = $tokens[$first]['content'];
         assert(is_string($content));
 
-        return rtrim($content, "\r\n");
+        return $content;
     }
 
     /** @param array<int, array<string, mixed>> $tokens */
@@ -292,42 +286,28 @@ final class AssertSniff implements Sniff
      * @param array<int, array<string, mixed>> $tokens
      * @param list<ArgInfo>                    $args
      */
-    private function isMultiLine(array $tokens, array $args, int $parenOpen, int $parenClose): bool
+    private function isMultiLine(File $phpcsFile, array $tokens, array $args, int $parenOpen, int $parenClose): bool
     {
-        assert($args !== []);
+        $previousEnd = $parenOpen;
 
-        $firstStart = $args[0][0];
-        $lastEnd    = $args[count($args) - 1][1];
-
-        // Opening paren must be followed by a line break before the first argument.
-        if ($this->lineOf($tokens, $firstStart) === $this->lineOf($tokens, $parenOpen)) {
-            return false;
-        }
-
-        // Each argument must start on a line after the previous one ended.
-        for ($i = 1, $count = count($args); $i < $count; ++$i) {
-            if ($this->lineOf($tokens, $args[$i][0]) <= $this->lineOf($tokens, $args[$i - 1][1])) {
+        foreach ($args as [$argStart, $argEnd]) {
+            if ($this->lineOf($tokens, $argStart) <= $this->lineOf($tokens, $previousEnd)) {
                 return false;
             }
+
+            $previousEnd = $argEnd;
         }
 
         // Closing paren must sit on its own line.
-        if ($this->lineOf($tokens, $parenClose) <= $this->lineOf($tokens, $lastEnd)) {
+        if ($this->lineOf($tokens, $parenClose) <= $this->lineOf($tokens, $previousEnd)) {
             return false;
         }
 
         // A trailing comma must follow the last argument.
-        for ($i = $lastEnd + 1; $i < $parenClose; ++$i) {
-            $code = $this->codeOf($tokens, $i);
+        $afterLast = $phpcsFile->findNext(T_WHITESPACE, $previousEnd + 1, null, true);
+        assert(is_int($afterLast));
 
-            if ($code === T_WHITESPACE) {
-                continue;
-            }
-
-            return $code === T_COMMA;
-        }
-
-        return false;
+        return $this->codeOf($tokens, $afterLast) === T_COMMA;
     }
 
     private function isNameToken(int|string $code): bool
@@ -387,25 +367,27 @@ final class AssertSniff implements Sniff
      */
     private function matchingCloser(array $tokens, int $ptr): int|null
     {
-        $closer = $tokens[$ptr]['parenthesis_closer']
-            ?? $tokens[$ptr]['bracket_closer']
-            ?? $tokens[$ptr]['scope_closer']
-            ?? null;
+        $closer = match ($this->codeOf($tokens, $ptr)) {
+            T_OPEN_PARENTHESIS => $tokens[$ptr]['parenthesis_closer'] ?? null,
+            T_OPEN_SHORT_ARRAY,
+            T_OPEN_CURLY_BRACKET => $tokens[$ptr]['bracket_closer'] ?? null,
+            default => null,
+        };
         assert($closer === null || is_int($closer));
 
         return $closer;
     }
 
     #[Override]
-    public function process(File $phpcsFile, int $stackPtr): int
+    public function process(File $phpcsFile, int $stackPtr): void
     {
         /** @var array<int, array<string, mixed>> $tokens */
         $tokens = $phpcsFile->getTokens();
 
         $classPtr = $phpcsFile->findPrevious(T_WHITESPACE, $stackPtr - 1, null, true);
 
-        if ($classPtr === false || ! $this->isNameToken($this->codeOf($tokens, $classPtr))) {
-            return $stackPtr + 1;
+        if ($classPtr === false) {
+            return;
         }
 
         $classStart = $classPtr;
@@ -413,28 +395,27 @@ final class AssertSniff implements Sniff
         assert(is_string($calledName));
 
         if (! $this->isWebmozartAssert($phpcsFile, $tokens, $calledName)) {
-            return $stackPtr + 1;
+            return;
         }
 
         // Only handle Assert calls that are standalone statements.
         if (! $this->isStatementStart($phpcsFile, $classStart)) {
-            return $stackPtr + 1;
+            return;
         }
 
         $methodPtr = $phpcsFile->findNext(T_WHITESPACE, $stackPtr + 1, null, true);
 
         if ($methodPtr === false || $tokens[$methodPtr]['code'] !== T_STRING) {
-            return $stackPtr + 1;
+            return;
         }
 
         $parenOpen = $phpcsFile->findNext(T_WHITESPACE, $methodPtr + 1, null, true);
 
         if (
             $parenOpen === false
-            || $tokens[$parenOpen]['code'] !== T_OPEN_PARENTHESIS
             || ($tokens[$parenOpen]['parenthesis_closer'] ?? null) === null
         ) {
-            return $stackPtr + 1;
+            return;
         }
 
         $parenClose = $tokens[$parenOpen]['parenthesis_closer'];
@@ -442,8 +423,6 @@ final class AssertSniff implements Sniff
 
         $this->checkMultiLine($phpcsFile, $tokens, $classStart, $parenOpen, $parenClose);
         $this->checkBlankLineAfter($phpcsFile, $tokens, $parenClose);
-
-        return $stackPtr + 1;
     }
 
     /** @return list<int|string> */
