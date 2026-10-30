@@ -52,8 +52,7 @@
 
     <!-- Complexity and size ceilings, for production code only: tests run long
          through data providers and multi-scenario methods, bin/ holds entry
-         scripts, and resources/ holds generated or non-source files
-         (php-pds/skeleton). -->
+         scripts, and resources/ holds generated or non-source files. -->
     <rule ref="Generic.Metrics.CyclomaticComplexity">
         <properties>
             <property name="complexity" value="12"/>
