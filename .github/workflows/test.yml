@@ -56,12 +56,11 @@ jobs:
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
-      # composer.lock is not committed, so the cache is keyed on composer.json
       - name: Cache Composer
         uses: actions/cache@v5
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('composer.json') }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
 
@@ -107,17 +106,16 @@ jobs:
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
-      # composer.lock is not committed, so the cache is keyed on composer.json
       - name: Cache Composer
         uses: actions/cache@v5
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-lowest-${{ hashFiles('composer.json') }}
+          key: ${{ runner.os }}-composer-lowest-${{ hashFiles('**/composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-lowest-
             ${{ runner.os }}-composer-
 
-      - name: Install dependencies
+      - name: Install dependencies (locked)
         run: composer install --no-interaction --prefer-dist --ansi
 
       - name: Downgrade production dependencies to lowest versions

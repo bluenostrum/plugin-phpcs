@@ -34,7 +34,7 @@ Iterate with the scoped composer scripts, then run `bin/pre-commit` once. Every 
 ## Dependencies
 
 - The package is private (`"license": "proprietary"`) and installed only by bluenostrum repositories, so constraints may be raised freely.
-- `composer.lock` is not committed (it is in `.gitignore`); dependency updates change `composer.json` only.
+- `composer.lock` is committed, so CI and every checkout install the same versions; consumers resolve from `composer.json` and never see it. The CI `lowest-deps` job covers the lower bounds of the production constraints.
 - No private Composer repositories: every dependency comes from Packagist.
 
 ## Commits

@@ -101,7 +101,7 @@ run_parallel() {
 # pipeline, so a pipeline run by hand is the run the hook trusts.
 #
 # Unlike the framework, the code lives in Bluenostrum/ and the tests outside
-# it, so both are watched. composer.lock is ignored here, so it is not.
+# it, so both are watched.
 run_once() {
     local name=$1
     shift
@@ -112,6 +112,7 @@ run_once() {
         tests/
         bin/
         composer.json
+        composer.lock
         phpstan.neon
         psalm.xml
         rector.php
