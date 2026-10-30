@@ -8,9 +8,9 @@ This is a PHP_CodeSniffer standard (`bluenostrum/plugin-phpcs`) providing custom
 
 ## Commands
 
-A composer script runs one tool and passes arguments through (`composer phpstan -- Bluenostrum/Sniffs`): `phpstan`, `psalm`, `phpunit`, `phpcs`, `phpcbf`, `rector` (dry run), `fix` (rector then phpcbf), `lint`, `deps` (configured in `composer-dependency-analyser.php`), `coverage`. Also `composer audit`, `composer validate --strict`, `composer normalize --dry-run`.
+A composer script runs one tool and passes arguments through (`composer phpstan -- Bluenostrum/Sniffs`): `phpstan`, `psalm`, `phpunit`, `phpcs`, `phpcbf`, `rector` (dry run), `fix` (rector then phpcbf), `lint`, `deps` (configured in `composer-dependency-analyser.php`), `coverage`, `infection` (whole tree, 100% MSI, configured in `infection.json.dist`) and `infection-diff` (files changed against `origin/main`). Also `composer audit`, `composer validate --strict`, `composer normalize --dry-run`.
 
-The pipelines and the git hooks come from `bluenostrum/plugin-captainhook` (`extra.captainhook.config` in `composer.json`). This repository runs the package's default pipelines, so `composer.json` declares no `extra.bluenostrum-dev`.
+The pipelines and the git hooks come from `bluenostrum/plugin-captainhook` (`extra.captainhook.config` in `composer.json`). This repository runs the package's default pipelines, except `ci`, which `extra.bluenostrum-dev.ci` in `composer.json` extends with `composer infection`.
 
 | Command | Runs | Use |
 |---|---|---|
@@ -18,11 +18,11 @@ The pipelines and the git hooks come from `bluenostrum/plugin-captainhook` (`ext
 | `vendor/bin/bluenostrum-dev check` | Every tool in parallel; prints only failed logs and a summary line (`CHECK_VERBOSE=1` for all) | An answer without a stamp |
 | `vendor/bin/bluenostrum-dev pre-commit` | `check`, skipped when the tree is unchanged since its last pass | Once before committing; the commit hook trusts its stamp |
 | `vendor/bin/bluenostrum-dev pre-push` | `check`, same stamp rule under its own stamp | Push hook |
-| `vendor/bin/bluenostrum-dev ci` | Every tool serially | CI, on PHP 8.5 (`.github/workflows/test.yml`) |
+| `vendor/bin/bluenostrum-dev ci` | Every tool serially, then full Infection | CI, on PHP 8.5 (`.github/workflows/test.yml`) |
 
 ## Validation Loop
 
-Iterate with the scoped composer scripts, then run `vendor/bin/bluenostrum-dev pre-commit` once. Every step passes with zero errors.
+Iterate with the scoped composer scripts, kill every surviving mutant with `composer infection-diff`, then run `vendor/bin/bluenostrum-dev pre-commit` once. Every step passes with zero errors.
 
 ## Architecture
 
