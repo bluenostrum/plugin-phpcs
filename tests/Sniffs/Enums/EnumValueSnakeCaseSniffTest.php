@@ -7,10 +7,10 @@ namespace Bluenostrum\Tests\Sniffs\Enums;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
+use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
-use function count;
 use function dirname;
 
 final class EnumValueSnakeCaseSniffTest extends TestCase
@@ -66,7 +66,7 @@ final class EnumValueSnakeCaseSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('Correct.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[TestDox('One error per non-snake_case string value')]
@@ -74,7 +74,7 @@ final class EnumValueSnakeCaseSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongValue.inc');
 
-        self::assertSame(2, count($errors));
-        self::assertContains(self::SNIFF_CODE . '.NotSnakeCase', $errors);
+        Assert::assertCount(2, $errors);
+        Assert::assertContains(self::SNIFF_CODE . '.NotSnakeCase', $errors);
     }
 }

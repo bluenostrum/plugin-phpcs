@@ -85,21 +85,16 @@ final class RequireMultiLineArgumentsSniff implements Sniff
 
         $isSingleLine = $tokens[$attribute['opener']]['line'] === $tokens[$attribute['closer']]['line'];
 
-        if ($isSingleLine) {
-            $code    = self::CODE_MULTI_LINE_REQUIRED;
-            $message = sprintf(
-                'Attribute %s has %d arguments and must be written with one argument per line.',
-                $attribute['name'],
-                count($arguments),
-            );
-        } else {
-            $code    = self::CODE_ONE_ARGUMENT_PER_LINE;
-            $message = sprintf(
-                'Attribute %s has %d arguments; each argument and the closing parenthesis must start on its own line.',
-                $attribute['name'],
-                count($arguments),
-            );
-        }
+        $code = $isSingleLine ? self::CODE_MULTI_LINE_REQUIRED : self::CODE_ONE_ARGUMENT_PER_LINE;
+
+        $message = sprintf(
+            $isSingleLine
+                ? 'Attribute %s has %d arguments and must be written with one argument per line.'
+                : 'Attribute %s has %d arguments; each argument and the closing parenthesis '
+                    . 'must start on its own line.',
+            $attribute['name'],
+            count($arguments),
+        );
 
         if ($this->containsComment($tokens, $attribute['opener'], $attribute['closer'])) {
             $phpcsFile->addError($message, $attribute['nameStart'], $code);
@@ -148,7 +143,7 @@ final class RequireMultiLineArgumentsSniff implements Sniff
                 continue;
             }
 
-            if (isset(Tokens::EMPTY_TOKENS[$code])) {
+            if ((Tokens::EMPTY_TOKENS[$code] ?? null) !== null) {
                 ++$ptr;
 
                 continue;
@@ -182,7 +177,7 @@ final class RequireMultiLineArgumentsSniff implements Sniff
             $code = $tokens[$ptr]['code'];
             assert(is_int($code) || is_string($code));
 
-            if ($code === T_COMMA || isset(Tokens::EMPTY_TOKENS[$code])) {
+            if ($code === T_COMMA || (Tokens::EMPTY_TOKENS[$code] ?? null) !== null) {
                 ++$ptr;
 
                 continue;
@@ -235,7 +230,7 @@ final class RequireMultiLineArgumentsSniff implements Sniff
             $code = $tokens[$ptr]['code'];
             assert(is_int($code) || is_string($code));
 
-            if (isset(Tokens::COMMENT_TOKENS[$code])) {
+            if ((Tokens::COMMENT_TOKENS[$code] ?? null) !== null) {
                 return true;
             }
         }
@@ -416,7 +411,7 @@ final class RequireMultiLineArgumentsSniff implements Sniff
     {
         $token = $tokens[$ptr];
 
-        if ($token['code'] === T_OPEN_PARENTHESIS && isset($token['parenthesis_closer'])) {
+        if ($token['code'] === T_OPEN_PARENTHESIS && ($token['parenthesis_closer'] ?? null) !== null) {
             return $this->intAt($tokens, $ptr, 'parenthesis_closer');
         }
 
@@ -424,11 +419,19 @@ final class RequireMultiLineArgumentsSniff implements Sniff
             return $this->intAt($tokens, $ptr, 'attribute_closer');
         }
 
-        if (isset($token['bracket_opener'], $token['bracket_closer']) && $token['bracket_opener'] === $ptr) {
+        if (
+            ($token['bracket_opener'] ?? null) !== null
+            && ($token['bracket_closer'] ?? null) !== null
+            && $token['bracket_opener'] === $ptr
+        ) {
             return $this->intAt($tokens, $ptr, 'bracket_closer');
         }
 
-        if (isset($token['scope_opener'], $token['scope_closer']) && $token['scope_opener'] === $ptr) {
+        if (
+            ($token['scope_opener'] ?? null) !== null
+            && ($token['scope_closer'] ?? null) !== null
+            && $token['scope_opener'] === $ptr
+        ) {
             return $this->intAt($tokens, $ptr, 'scope_closer');
         }
 

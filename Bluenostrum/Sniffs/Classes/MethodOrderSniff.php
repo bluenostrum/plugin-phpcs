@@ -73,7 +73,7 @@ final class MethodOrderSniff implements Sniff
     {
         /** @var array{has_body: bool} $props */
         $props    = [
-            'has_body' => isset($tokens[$funcPtr]['scope_closer']),
+            'has_body' => ($tokens[$funcPtr]['scope_closer'] ?? null) !== null,
         ];
         $blockEnd = $this->findBlockEnd($tokens, $funcPtr, $props);
 
@@ -139,7 +139,7 @@ final class MethodOrderSniff implements Sniff
 
         $ptr = $parenCloser + 1;
 
-        while (isset($tokens[$ptr]) && $tokens[$ptr]['code'] !== T_SEMICOLON) {
+        while (($tokens[$ptr] ?? null) !== null && $tokens[$ptr]['code'] !== T_SEMICOLON) {
             ++$ptr;
         }
 
@@ -240,7 +240,7 @@ final class MethodOrderSniff implements Sniff
         /** @var array<int, array<string, mixed>> $tokens */
         $tokens = $phpcsFile->getTokens();
 
-        if (! isset($tokens[$stackPtr]['scope_opener'])) {
+        if (($tokens[$stackPtr]['scope_opener'] ?? null) === null) {
             return $stackPtr + 1;
         }
 

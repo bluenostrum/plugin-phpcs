@@ -432,7 +432,7 @@ final class AssertSniff implements Sniff
         if (
             $parenOpen === false
             || $tokens[$parenOpen]['code'] !== T_OPEN_PARENTHESIS
-            || ! isset($tokens[$parenOpen]['parenthesis_closer'])
+            || ($tokens[$parenOpen]['parenthesis_closer'] ?? null) === null
         ) {
             return $stackPtr + 1;
         }

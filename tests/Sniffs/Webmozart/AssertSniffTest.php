@@ -7,6 +7,7 @@ namespace Bluenostrum\Tests\Sniffs\Webmozart;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
+use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -75,8 +76,8 @@ final class AssertSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongBoth.inc');
 
-        self::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
-        self::assertContains(self::SNIFF_CODE . '.NoBlankLineAfter', $errors);
+        Assert::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
+        Assert::assertContains(self::SNIFF_CODE . '.NoBlankLineAfter', $errors);
     }
 
     #[TestDox('No errors for a correctly formatted call')]
@@ -84,7 +85,7 @@ final class AssertSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('CorrectCall.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[DataProvider('fixerProvider')]
@@ -99,7 +100,7 @@ final class AssertSniffTest extends TestCase
         $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
         $expected     = file_get_contents($expectedPath);
 
-        self::assertSame($expected, $result);
+        Assert::assertSame($expected, $result);
     }
 
     #[TestDox('Error for a fully qualified Webmozart Assert call')]
@@ -107,7 +108,7 @@ final class AssertSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('FullyQualified.inc');
 
-        self::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
+        Assert::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
     }
 
     #[TestDox('Error when a call is not followed by a blank line')]
@@ -115,7 +116,7 @@ final class AssertSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongMissingBlankLine.inc');
 
-        self::assertContains(self::SNIFF_CODE . '.NoBlankLineAfter', $errors);
+        Assert::assertContains(self::SNIFF_CODE . '.NoBlankLineAfter', $errors);
     }
 
     #[TestDox('No errors for an Assert class that is not Webmozart')]
@@ -123,7 +124,7 @@ final class AssertSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('NotWebmozartAssert.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[TestDox('Error when a call is written on a single line')]
@@ -131,6 +132,6 @@ final class AssertSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongSingleLine.inc');
 
-        self::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
+        Assert::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
     }
 }

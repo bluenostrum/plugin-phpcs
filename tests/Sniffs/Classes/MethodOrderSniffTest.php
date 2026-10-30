@@ -7,6 +7,7 @@ namespace Bluenostrum\Tests\Sniffs\Classes;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
+use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -80,7 +81,7 @@ final class MethodOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('ConstructorNotFirst.inc');
 
-        self::assertNotSame([], $errors);
+        Assert::assertNotSame([], $errors);
     }
 
     #[TestDox('No errors for correctly ordered methods')]
@@ -88,7 +89,7 @@ final class MethodOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('CorrectOrder.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[TestDox('Error when a method that sorts earlier comes after one that sorts later')]
@@ -96,7 +97,7 @@ final class MethodOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('FactoryAfterPublic.inc');
 
-        self::assertNotSame([], $errors);
+        Assert::assertNotSame([], $errors);
     }
 
     #[DataProvider('fixerProvider')]
@@ -111,7 +112,7 @@ final class MethodOrderSniffTest extends TestCase
         $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
         $expected     = file_get_contents($expectedPath);
 
-        self::assertSame($expected, $result);
+        Assert::assertSame($expected, $result);
     }
 
     #[TestDox('No errors when private sorts before public alphabetically')]
@@ -119,7 +120,7 @@ final class MethodOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('PrivateBeforePublic.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[TestDox('No errors for a class with a single method')]
@@ -127,7 +128,7 @@ final class MethodOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('SingleMethod.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[TestDox('Error when methods with docblocks and attributes are not alphabetical')]
@@ -135,7 +136,7 @@ final class MethodOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WithDocblocksAndAttributes.inc');
 
-        self::assertNotSame([], $errors);
+        Assert::assertNotSame([], $errors);
     }
 
     #[TestDox('Error when methods are not in alphabetical order')]
@@ -143,6 +144,6 @@ final class MethodOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongAlphabeticalOrder.inc');
 
-        self::assertNotSame([], $errors);
+        Assert::assertNotSame([], $errors);
     }
 }

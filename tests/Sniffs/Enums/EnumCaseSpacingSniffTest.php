@@ -7,6 +7,7 @@ namespace Bluenostrum\Tests\Sniffs\Enums;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
+use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -75,7 +76,7 @@ final class EnumCaseSpacingSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('Correct.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[DataProvider('fixerProvider')]
@@ -90,7 +91,7 @@ final class EnumCaseSpacingSniffTest extends TestCase
         $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
         $expected     = file_get_contents($expectedPath);
 
-        self::assertSame($expected, $result);
+        Assert::assertSame($expected, $result);
     }
 
     #[TestDox('No errors for an enum with a single case')]
@@ -98,7 +99,7 @@ final class EnumCaseSpacingSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('SingleCase.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[DataProvider('violationProvider')]
@@ -107,7 +108,7 @@ final class EnumCaseSpacingSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture($fixture);
 
-        self::assertContains(self::SNIFF_CODE . '.IncorrectBlankLine', $errors);
+        Assert::assertContains(self::SNIFF_CODE . '.IncorrectBlankLine', $errors);
     }
 
     /** @return iterable<string, array{string}> */

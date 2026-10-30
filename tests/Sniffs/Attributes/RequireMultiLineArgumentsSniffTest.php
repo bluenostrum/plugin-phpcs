@@ -7,6 +7,7 @@ namespace Bluenostrum\Tests\Sniffs\Attributes;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
+use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -78,14 +79,14 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
     #[TestDox('No errors for correctly formatted attributes')]
     public function testCorrectProducesNoErrors(): void
     {
-        self::assertSame([], $this->getErrorsForFixture('Correct.inc'));
+        Assert::assertSame([], $this->getErrorsForFixture('Correct.inc'));
     }
 
     #[DataProvider('fixerProvider')]
     #[TestDox('Fixed output passes the sniff without further errors')]
     public function testFixedOutputIsClean(string $fixture): void
     {
-        self::assertSame([], $this->getErrorsForFixture($fixture . '.fixed'));
+        Assert::assertSame([], $this->getErrorsForFixture($fixture . '.fixed'));
     }
 
     #[DataProvider('fixerProvider')]
@@ -99,7 +100,7 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
         $result   = $localFile->fixer->getContents();
         $expected = file_get_contents(self::FIXTURE_DIR . $fixture . '.fixed');
 
-        self::assertSame($expected, $result);
+        Assert::assertSame($expected, $result);
     }
 
     #[TestDox('Error for an attribute inside a joined group')]
@@ -107,8 +108,8 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('IntraGroup.inc');
 
-        self::assertCount(1, $errors);
-        self::assertSame(self::SNIFF_CODE . '.MultiLineRequired', $errors[0]['source']);
+        Assert::assertCount(1, $errors);
+        Assert::assertSame(self::SNIFF_CODE . '.MultiLineRequired', $errors[0]['source']);
     }
 
     #[TestDox('Error code OneArgumentPerLine for partially multi-line attributes')]
@@ -116,10 +117,10 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('PartialMultiLine.inc');
 
-        self::assertCount(4, $errors);
+        Assert::assertCount(4, $errors);
 
         foreach ($errors as $error) {
-            self::assertSame(self::SNIFF_CODE . '.OneArgumentPerLine', $error['source']);
+            Assert::assertSame(self::SNIFF_CODE . '.OneArgumentPerLine', $error['source']);
         }
     }
 
@@ -128,13 +129,13 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('SingleLine.inc');
 
-        self::assertCount(8, $errors);
+        Assert::assertCount(8, $errors);
 
         foreach ($errors as $error) {
-            self::assertSame(self::SNIFF_CODE . '.MultiLineRequired', $error['source']);
+            Assert::assertSame(self::SNIFF_CODE . '.MultiLineRequired', $error['source']);
         }
 
-        self::assertSame(
+        Assert::assertSame(
             'Attribute ORM\UniqueConstraint has 2 arguments and must be written with one argument per line.',
             $errors[0]['message'],
         );
@@ -145,12 +146,12 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WithComment.inc');
 
-        self::assertCount(1, $errors);
-        self::assertFalse($errors[0]['fixable']);
+        Assert::assertCount(1, $errors);
+        Assert::assertFalse($errors[0]['fixable']);
 
         $localFile = $this->processFixture('WithComment.inc');
         $localFile->fixer->fixFile();
 
-        self::assertSame(file_get_contents(self::FIXTURE_DIR . 'WithComment.inc'), $localFile->fixer->getContents());
+        Assert::assertSame(file_get_contents(self::FIXTURE_DIR . 'WithComment.inc'), $localFile->fixer->getContents());
     }
 }

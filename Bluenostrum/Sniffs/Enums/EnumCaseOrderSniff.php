@@ -169,7 +169,7 @@ final class EnumCaseOrderSniff implements Sniff
         /** @var array<int, array<string, mixed>> $tokens */
         $tokens = $phpcsFile->getTokens();
 
-        if (! isset($tokens[$stackPtr]['scope_opener'])) {
+        if (($tokens[$stackPtr]['scope_opener'] ?? null) === null) {
             return $stackPtr + 1;
         }
 

@@ -7,6 +7,7 @@ namespace Bluenostrum\Tests\Sniffs\Classes;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
+use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -93,7 +94,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('CorrectClassAttributes.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[TestDox('No errors for correctly ordered intra-group attributes')]
@@ -101,7 +102,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('CorrectIntraGroup.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[TestDox('No errors for correctly ordered multiple groups')]
@@ -109,7 +110,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('CorrectMultipleGroups.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[TestDox('No errors for correctly ordered parameter attributes')]
@@ -117,7 +118,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('CorrectParameterAttributes.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[TestDox('No errors for correctly ordered property attributes')]
@@ -125,7 +126,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('CorrectPropertyAttributes.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[TestDox('No errors for a qualified attribute whose arguments hold several bare class-constant references')]
@@ -133,7 +134,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('CorrectQualifiedWithConstantArguments.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[DataProvider('fixerProvider')]
@@ -145,15 +146,15 @@ final class AttributeOrderSniffTest extends TestCase
         $localFile->fixer->fixFile();
 
         $tempPath = tempnam(sys_get_temp_dir(), 'plugin-phpcs-');
-        self::assertNotFalse($tempPath);
+        Assert::assertNotFalse($tempPath);
 
         try {
             file_put_contents($tempPath, $localFile->fixer->getContents());
 
             $secondPass = $this->processPath($tempPath);
 
-            self::assertSame(0, $secondPass->getErrorCount());
-            self::assertSame(0, $secondPass->getFixableCount());
+            Assert::assertSame(0, $secondPass->getErrorCount());
+            Assert::assertSame(0, $secondPass->getFixableCount());
         } finally {
             unlink($tempPath);
         }
@@ -171,7 +172,7 @@ final class AttributeOrderSniffTest extends TestCase
         $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
         $expected     = file_get_contents($expectedPath);
 
-        self::assertSame($expected, $result);
+        Assert::assertSame($expected, $result);
     }
 
     #[TestDox('No errors for a single attribute')]
@@ -179,7 +180,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('CorrectSingleAttribute.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[TestDox('Error when class attributes are not alphabetical')]
@@ -187,7 +188,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongClassAttributes.inc');
 
-        self::assertNotSame([], $errors);
+        Assert::assertNotSame([], $errors);
     }
 
     #[TestDox('Fully-qualified attribute groups sort by their full name')]
@@ -195,7 +196,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongFullyQualifiedGroups.inc');
 
-        self::assertSame(
+        Assert::assertSame(
             [
                 'Attribute #[\\Doctrine\\ORM\\Mapping\\Table] is out of order. '
                 . 'Expected #[\\Doctrine\\ORM\\Mapping\\Entity] at this position.',
@@ -209,7 +210,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongGroupsWithArguments.inc');
 
-        self::assertNotSame([], $errors);
+        Assert::assertNotSame([], $errors);
     }
 
     #[TestDox('Error when intra-group attributes are not alphabetical')]
@@ -217,7 +218,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongIntraGroup.inc');
 
-        self::assertNotSame([], $errors);
+        Assert::assertNotSame([], $errors);
     }
 
     #[TestDox('Error when multiple attribute groups are not alphabetical')]
@@ -225,7 +226,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongMultipleGroups.inc');
 
-        self::assertNotSame([], $errors);
+        Assert::assertNotSame([], $errors);
     }
 
     #[TestDox('Error when parameter attributes are not alphabetical')]
@@ -233,7 +234,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongParameterAttributes.inc');
 
-        self::assertNotSame([], $errors);
+        Assert::assertNotSame([], $errors);
     }
 
     #[TestDox('Error when property attributes are not alphabetical')]
@@ -241,7 +242,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongPropertyAttributes.inc');
 
-        self::assertNotSame([], $errors);
+        Assert::assertNotSame([], $errors);
     }
 
     #[TestDox('Error when qualified attribute groups are not alphabetical')]
@@ -249,7 +250,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongQualifiedGroups.inc');
 
-        self::assertSame(
+        Assert::assertSame(
             ['Attribute #[ORM\\Table] is out of order. Expected #[ORM\\Entity] at this position.'],
             $errors,
         );
@@ -260,7 +261,7 @@ final class AttributeOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongQualifiedIntraGroup.inc');
 
-        self::assertSame(
+        Assert::assertSame(
             ['Attribute ORM\\JoinColumn is out of order. Expected ORM\\Column at this position.'],
             $errors,
         );

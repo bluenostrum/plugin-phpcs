@@ -63,7 +63,7 @@ final class EnumValueSnakeCaseSniff implements Sniff
 
         $value = strlen($raw) < 2 ? $raw : substr($raw, 1, -1);
 
-        if (preg_match('/^[a-z0-9]+(_[a-z0-9]+)*$/', $value) === 1) {
+        if (preg_match('/^[a-z0-9]+(_[a-z0-9]+)*$/D', $value) === 1) {
             return;
         }
 
@@ -106,7 +106,7 @@ final class EnumValueSnakeCaseSniff implements Sniff
         /** @var array<int, array<string, mixed>> $tokens */
         $tokens = $phpcsFile->getTokens();
 
-        if (! isset($tokens[$stackPtr]['scope_opener'])) {
+        if (($tokens[$stackPtr]['scope_opener'] ?? null) === null) {
             return $stackPtr + 1;
         }
 

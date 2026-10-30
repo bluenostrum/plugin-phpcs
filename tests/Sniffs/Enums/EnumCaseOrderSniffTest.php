@@ -7,6 +7,7 @@ namespace Bluenostrum\Tests\Sniffs\Enums;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
+use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -75,7 +76,7 @@ final class EnumCaseOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('CorrectOrder.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[DataProvider('fixerProvider')]
@@ -90,7 +91,7 @@ final class EnumCaseOrderSniffTest extends TestCase
         $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
         $expected     = file_get_contents($expectedPath);
 
-        self::assertSame($expected, $result);
+        Assert::assertSame($expected, $result);
     }
 
     #[TestDox('No errors for an enum with a single case')]
@@ -98,7 +99,7 @@ final class EnumCaseOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('SingleCase.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[TestDox('Error when cases are out of order')]
@@ -106,6 +107,6 @@ final class EnumCaseOrderSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongOrder.inc');
 
-        self::assertContains(self::SNIFF_CODE . '.IncorrectCaseOrder', $errors);
+        Assert::assertContains(self::SNIFF_CODE . '.IncorrectCaseOrder', $errors);
     }
 }

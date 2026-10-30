@@ -35,7 +35,7 @@ final class EnumCaseUppercaseSniff implements Sniff
         /** @var array<int, array<string, mixed>> $tokens */
         $tokens = $phpcsFile->getTokens();
 
-        if (! isset($tokens[$stackPtr]['scope_opener'])) {
+        if (($tokens[$stackPtr]['scope_opener'] ?? null) === null) {
             return $stackPtr + 1;
         }
 
@@ -57,7 +57,7 @@ final class EnumCaseUppercaseSniff implements Sniff
             $name = $tokens[$namePtr]['content'];
             assert(is_string($name));
 
-            if (preg_match('/^[A-Z][A-Z0-9_]*$/', $name) === 1) {
+            if (preg_match('/^[A-Z][A-Z0-9_]*$/D', $name) === 1) {
                 continue;
             }
 

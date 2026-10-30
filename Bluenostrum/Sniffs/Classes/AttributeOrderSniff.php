@@ -117,7 +117,7 @@ final class AttributeOrderSniff implements Sniff
         $groups = [];
         $ptr    = $firstOpener;
 
-        while (isset($tokens[$ptr]) && $tokens[$ptr]['code'] === T_ATTRIBUTE) {
+        while (($tokens[$ptr] ?? null) !== null && $tokens[$ptr]['code'] === T_ATTRIBUTE) {
             $closer = $tokens[$ptr]['attribute_closer'];
             assert(is_int($closer));
 
@@ -130,11 +130,11 @@ final class AttributeOrderSniff implements Sniff
 
             $next = $closer + 1;
 
-            while (isset($tokens[$next]) && $tokens[$next]['code'] === T_WHITESPACE) {
+            while (($tokens[$next] ?? null) !== null && $tokens[$next]['code'] === T_WHITESPACE) {
                 ++$next;
             }
 
-            if (! isset($tokens[$next]) || $tokens[$next]['code'] !== T_ATTRIBUTE) {
+            if (($tokens[$next] ?? null) === null || $tokens[$next]['code'] !== T_ATTRIBUTE) {
                 break;
             }
 
@@ -188,7 +188,9 @@ final class AttributeOrderSniff implements Sniff
 
                 if ($content === '(') {
                     ++$depth;
-                } elseif ($content === ')') {
+                }
+
+                if ($content === ')') {
                     --$depth;
                 }
 
@@ -406,13 +408,13 @@ final class AttributeOrderSniff implements Sniff
     {
         $ptr = $from;
 
-        while (isset($tokens[$ptr]) && $tokens[$ptr]['code'] === T_WHITESPACE) {
+        while (($tokens[$ptr] ?? null) !== null && $tokens[$ptr]['code'] === T_WHITESPACE) {
             ++$ptr;
         }
 
         $name = '';
 
-        while (isset($tokens[$ptr]) && $this->isNameToken($tokens, $ptr)) {
+        while (($tokens[$ptr] ?? null) !== null && $this->isNameToken($tokens, $ptr)) {
             $content = $tokens[$ptr]['content'];
             assert(is_string($content));
 

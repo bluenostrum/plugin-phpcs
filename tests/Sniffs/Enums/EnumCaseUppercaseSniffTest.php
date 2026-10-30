@@ -7,10 +7,10 @@ namespace Bluenostrum\Tests\Sniffs\Enums;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Files\LocalFile;
 use PHP_CodeSniffer\Ruleset;
+use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
-use function count;
 use function dirname;
 
 final class EnumCaseUppercaseSniffTest extends TestCase
@@ -66,7 +66,7 @@ final class EnumCaseUppercaseSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('Correct.inc');
 
-        self::assertSame([], $errors);
+        Assert::assertSame([], $errors);
     }
 
     #[TestDox('One error per non-uppercase case')]
@@ -74,7 +74,7 @@ final class EnumCaseUppercaseSniffTest extends TestCase
     {
         $errors = $this->getErrorsForFixture('WrongCase.inc');
 
-        self::assertSame(3, count($errors));
-        self::assertContains(self::SNIFF_CODE . '.NotUppercase', $errors);
+        Assert::assertCount(3, $errors);
+        Assert::assertContains(self::SNIFF_CODE . '.NotUppercase', $errors);
     }
 }
