@@ -28,7 +28,7 @@ Iterate with the scoped composer scripts, kill every surviving mutant with `comp
 
 ### Directory Structure
 
-- `src/Bluenostrum/ruleset.xml` — The `Bluenostrum` standard: includes the Doctrine Coding Standard and registers the sniffs
+- `src/Bluenostrum/ruleset.xml` — The `Bluenostrum` standard: includes the Doctrine Coding Standard, registers the sniffs, and sets the complexity and size ceilings (cyclomatic and cognitive complexity 12, nesting 4, 60-line functions, 450-line files) for production code, excluding `tests/`, `bin/` and `resources/` (php-pds/skeleton) and, for file length, `Entity/`. A consumer's `phpcs.xml.dist` adds only its files and path excludes
 - `src/Bluenostrum/Sniffs/` — Sniff classes under the `Bluenostrum\Sniffs` namespace, grouped by category (`Attributes`, `Classes`, `Enums`, `Webmozart`)
 - `tests/Sniffs/` — One test per sniff, mirroring `src/Bluenostrum/Sniffs/`. PHP_CodeSniffer's own autoloader and token constants load through `autoload-dev.files`, its `PHP_CODESNIFFER_*` constants through `phpunit.xml.dist`
 - `tests/Fixture/<Sniff>/` — `.inc` input files and their `.inc.fixed` expected output after auto-fixing

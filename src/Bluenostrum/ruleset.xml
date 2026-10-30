@@ -42,4 +42,67 @@
             <property name="eolChar" value="\n"/>
         </properties>
     </rule>
+
+    <!-- Migrations carry the DDL migrations:diff emits, one statement per
+         addSql() call; wrapping those statements would break diffing a
+         migration against the generator's output. -->
+    <rule ref="Generic.Files.LineLength">
+        <exclude-pattern>*/resources/migrations/*</exclude-pattern>
+    </rule>
+
+    <!-- Complexity and size ceilings, for production code only: tests run long
+         through data providers and multi-scenario methods, bin/ holds entry
+         scripts, and resources/ holds generated or non-source files
+         (php-pds/skeleton). -->
+    <rule ref="Generic.Metrics.CyclomaticComplexity">
+        <properties>
+            <property name="complexity" value="12"/>
+            <property name="absoluteComplexity" value="12"/>
+        </properties>
+        <exclude-pattern>*/tests/*</exclude-pattern>
+        <exclude-pattern>*/bin/*</exclude-pattern>
+        <exclude-pattern>*/resources/*</exclude-pattern>
+    </rule>
+
+    <rule ref="Generic.Metrics.NestingLevel">
+        <properties>
+            <property name="nestingLevel" value="4"/>
+            <property name="absoluteNestingLevel" value="4"/>
+        </properties>
+        <exclude-pattern>*/tests/*</exclude-pattern>
+        <exclude-pattern>*/bin/*</exclude-pattern>
+        <exclude-pattern>*/resources/*</exclude-pattern>
+    </rule>
+
+    <rule ref="SlevomatCodingStandard.Complexity.Cognitive">
+        <properties>
+            <property name="maxComplexity" value="12"/>
+        </properties>
+        <exclude-pattern>*/tests/*</exclude-pattern>
+        <exclude-pattern>*/bin/*</exclude-pattern>
+        <exclude-pattern>*/resources/*</exclude-pattern>
+    </rule>
+
+    <rule ref="SlevomatCodingStandard.Functions.FunctionLength">
+        <properties>
+            <property name="maxLinesLength" value="60"/>
+            <property name="includeComments" value="false"/>
+        </properties>
+        <exclude-pattern>*/tests/*</exclude-pattern>
+        <exclude-pattern>*/bin/*</exclude-pattern>
+        <exclude-pattern>*/resources/*</exclude-pattern>
+    </rule>
+
+    <!-- An entity's mapping attributes make its file long without making it
+         complex. -->
+    <rule ref="SlevomatCodingStandard.Files.FileLength">
+        <properties>
+            <property name="maxLinesLength" value="450"/>
+            <property name="includeComments" value="false"/>
+        </properties>
+        <exclude-pattern>*/tests/*</exclude-pattern>
+        <exclude-pattern>*/bin/*</exclude-pattern>
+        <exclude-pattern>*/resources/*</exclude-pattern>
+        <exclude-pattern>*/Entity/*</exclude-pattern>
+    </rule>
 </ruleset>
