@@ -11,6 +11,7 @@
     ],
     "require": {
         "php": "^8.5.12",
+        "ext-tokenizer": "*",
         "doctrine/coding-standard": "^14.0",
         "squizlabs/php_codesniffer": "^4.0.4"
     },
@@ -25,6 +26,7 @@
         "ramsey/conventional-commits": "^1.7",
         "rector/rector": "^2.8.3",
         "roave/security-advisories": "dev-latest",
+        "shipmonk/composer-dependency-analyser": "^1.8",
         "vimeo/psalm": "^6.20.4",
         "webmozart/assert": "^2.5"
     },
@@ -51,6 +53,10 @@
         "coverage": [
             "@putenv XDEBUG_MODE=coverage",
             "php -d memory_limit=2G vendor/bin/phpunit --configuration phpunit.xml.dist --coverage-html var/coverage"
+        ],
+        "deps": [
+            "@putenv XDEBUG_MODE=off",
+            "composer-dependency-analyser"
         ],
         "fix": [
             "@putenv XDEBUG_MODE=off",
