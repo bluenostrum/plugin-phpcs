@@ -4,18 +4,16 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Sniffs\Attributes;
 
+use Bluenostrum\Helpers\TokenStack;
 use Override;
 use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Sniffs\Sniff;
 use PHP_CodeSniffer\Util\Tokens;
 
-use function assert;
 use function count;
 use function explode;
 use function implode;
 use function in_array;
-use function is_int;
-use function is_string;
 use function ltrim;
 use function max;
 use function sprintf;
@@ -66,11 +64,8 @@ final class RequireMultiLineArgumentsSniff implements Sniff
 
     private const int INDENT_SIZE = 4;
 
-    /**
-     * @param array<int, array<string, mixed>> $tokens
-     * @param AttributeInfo                    $attribute
-     */
-    private function checkAttribute(File $phpcsFile, array $tokens, array $attribute): void
+    /** @param AttributeInfo $attribute */
+    private function checkAttribute(File $phpcsFile, TokenStack $tokens, array $attribute): void
     {
         $arguments = $this->collectArguments($tokens, $attribute['opener'], $attribute['closer']);
 
@@ -82,7 +77,7 @@ final class RequireMultiLineArgumentsSniff implements Sniff
             return;
         }
 
-        $isSingleLine = $tokens[$attribute['opener']]['line'] === $tokens[$attribute['closer']]['line'];
+        $isSingleLine = $tokens->line($attribute['opener']) === $tokens->line($attribute['closer']);
 
         $code = $isSingleLine ? self::CODE_MULTI_LINE_REQUIRED : self::CODE_ONE_ARGUMENT_PER_LINE;
 
@@ -116,11 +111,9 @@ final class RequireMultiLineArgumentsSniff implements Sniff
      * Nested parentheses, arrays, closures and attribute groups are skipped
      * so that commas inside them do not split an argument.
      *
-     * @param array<int, array<string, mixed>> $tokens
-     *
      * @return list<ArgumentInfo>
      */
-    private function collectArguments(array $tokens, int $opener, int $closer): array
+    private function collectArguments(TokenStack $tokens, int $opener, int $closer): array
     {
         $arguments = [];
         $start     = null;
@@ -128,8 +121,7 @@ final class RequireMultiLineArgumentsSniff implements Sniff
         $ptr       = $opener + 1;
 
         while ($ptr < $closer) {
-            $code = $tokens[$ptr]['code'];
-            assert(is_int($code) || is_string($code));
+            $code = $tokens->code($ptr);
 
             if ($code === T_COMMA) {
                 if ($start !== null) {
@@ -163,11 +155,9 @@ final class RequireMultiLineArgumentsSniff implements Sniff
     /**
      * Collects every attribute inside a group that has an argument list.
      *
-     * @param array<int, array<string, mixed>> $tokens
-     *
      * @return list<AttributeInfo>
      */
-    private function collectAttributes(array $tokens, int $groupOpener, int $groupCloser): array
+    private function collectAttributes(TokenStack $tokens, int $groupOpener, int $groupCloser): array
     {
         $attributes = [];
         $ptr        = $groupOpener + 1;
@@ -180,20 +170,19 @@ final class RequireMultiLineArgumentsSniff implements Sniff
             }
 
             $nameStart = $ptr;
-            $name      = $tokens[$ptr]['content'];
-            assert(is_string($name));
+            $name      = $tokens->content($ptr);
 
             ++$ptr;
 
-            while ($tokens[$ptr]['code'] === T_WHITESPACE) {
+            while ($tokens->code($ptr) === T_WHITESPACE) {
                 ++$ptr;
             }
 
-            if ($tokens[$ptr]['code'] !== T_OPEN_PARENTHESIS) {
+            if ($tokens->code($ptr) !== T_OPEN_PARENTHESIS) {
                 continue;
             }
 
-            $closer = $this->intAt($tokens, $ptr, 'parenthesis_closer');
+            $closer = $tokens->pointer($ptr, 'parenthesis_closer');
 
             $attributes[] = [
                 'name'      => $name,
@@ -214,11 +203,10 @@ final class RequireMultiLineArgumentsSniff implements Sniff
     }
 
     /**
-     * @param array<int, array<string, mixed>> $tokens
-     * @param AttributeInfo                    $attribute
-     * @param list<ArgumentInfo>               $arguments
+     * @param AttributeInfo      $attribute
+     * @param list<ArgumentInfo> $arguments
      */
-    private function fixArguments(File $phpcsFile, array $tokens, array $attribute, array $arguments): void
+    private function fixArguments(File $phpcsFile, TokenStack $tokens, array $attribute, array $arguments): void
     {
         $baseIndent     = $this->getLineIndent($tokens, $attribute['nameStart']);
         $argumentIndent = $baseIndent + self::INDENT_SIZE;
@@ -226,7 +214,7 @@ final class RequireMultiLineArgumentsSniff implements Sniff
         $content = "(\n";
 
         foreach ($arguments as $argument) {
-            $raw   = $this->getTokenContent($tokens, $argument['start'], $argument['end']);
+            $raw   = $tokens->contentBetween($argument['start'], $argument['end']);
             $delta = $argumentIndent - $this->getLineIndent($tokens, $argument['start']);
 
             $content .= str_repeat(' ', $argumentIndent) . $this->reindent($raw, $delta) . ",\n";
@@ -249,77 +237,43 @@ final class RequireMultiLineArgumentsSniff implements Sniff
 
     /**
      * Returns the indentation width of the line containing the given token.
-     *
-     * @param array<int, array<string, mixed>> $tokens
      */
-    private function getLineIndent(array $tokens, int $ptr): int
+    private function getLineIndent(TokenStack $tokens, int $ptr): int
     {
-        $line  = $this->intAt($tokens, $ptr, 'line');
+        $line  = $tokens->line($ptr);
         $first = $ptr;
 
-        while ($first > 0 && $tokens[$first - 1]['line'] === $line) {
+        while ($first > 0 && $tokens->line($first - 1) === $line) {
             --$first;
         }
 
-        if ($tokens[$first]['code'] === T_WHITESPACE) {
+        if ($tokens->code($first) === T_WHITESPACE) {
             ++$first;
         }
 
-        return $this->intAt($tokens, $first, 'column') - 1;
+        return $tokens->column($first) - 1;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function getTokenContent(array $tokens, int $start, int $end): string
+    /** @param list<ArgumentInfo> $arguments */
+    private function isCorrectlyFormatted(TokenStack $tokens, int $opener, int $closer, array $arguments): bool
     {
-        $content = '';
-
-        for ($ptr = $start; $ptr <= $end; ++$ptr) {
-            $tokenContent = $tokens[$ptr]['content'];
-            assert(is_string($tokenContent));
-
-            $content .= $tokenContent;
-        }
-
-        return $content;
-    }
-
-    /**
-     * Reads an integer entry of a token, such as a line, column or closer pointer.
-     *
-     * @param array<int, array<string, mixed>> $tokens
-     */
-    private function intAt(array $tokens, int $ptr, string $key): int
-    {
-        $value = $tokens[$ptr][$key];
-        assert(is_int($value));
-
-        return $value;
-    }
-
-    /**
-     * @param array<int, array<string, mixed>> $tokens
-     * @param list<ArgumentInfo>               $arguments
-     */
-    private function isCorrectlyFormatted(array $tokens, int $opener, int $closer, array $arguments): bool
-    {
-        $previousEndLine = $this->intAt($tokens, $opener, 'line');
+        $previousEndLine = $tokens->line($opener);
 
         foreach ($arguments as $argument) {
-            if ($this->intAt($tokens, $argument['start'], 'line') <= $previousEndLine) {
+            if ($tokens->line($argument['start']) <= $previousEndLine) {
                 return false;
             }
 
-            $previousEndLine = $this->intAt($tokens, $argument['end'], 'line');
+            $previousEndLine = $tokens->line($argument['end']);
         }
 
-        return $this->intAt($tokens, $closer, 'line') > $previousEndLine;
+        return $tokens->line($closer) > $previousEndLine;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function isNameToken(array $tokens, int $ptr): bool
+    private function isNameToken(TokenStack $tokens, int $ptr): bool
     {
         return in_array(
-            $tokens[$ptr]['code'],
+            $tokens->code($ptr),
             [T_STRING, T_NS_SEPARATOR, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED],
             true,
         );
@@ -328,10 +282,8 @@ final class RequireMultiLineArgumentsSniff implements Sniff
     #[Override]
     public function process(File $phpcsFile, int $stackPtr): void
     {
-        /** @var array<int, array<string, mixed>> $tokens */
-        $tokens = $phpcsFile->getTokens();
-
-        $groupCloser = $this->intAt($tokens, $stackPtr, 'attribute_closer');
+        $tokens      = TokenStack::fromFile($phpcsFile);
+        $groupCloser = $tokens->pointer($stackPtr, 'attribute_closer');
 
         foreach ($this->collectAttributes($tokens, $stackPtr, $groupCloser) as $attribute) {
             $this->checkAttribute($phpcsFile, $tokens, $attribute);
@@ -367,27 +319,25 @@ final class RequireMultiLineArgumentsSniff implements Sniff
     /**
      * Returns the closer of the nested structure opened at the given token,
      * or the token itself when it opens nothing.
-     *
-     * @param array<int, array<string, mixed>> $tokens
      */
-    private function skipNested(array $tokens, int $ptr): int
+    private function skipNested(TokenStack $tokens, int $ptr): int
     {
-        $token = $tokens[$ptr];
+        $code = $tokens->code($ptr);
 
-        if ($token['code'] === T_OPEN_PARENTHESIS) {
-            return $this->intAt($tokens, $ptr, 'parenthesis_closer');
+        if ($code === T_OPEN_PARENTHESIS) {
+            return $tokens->pointer($ptr, 'parenthesis_closer');
         }
 
-        if ($token['code'] === T_ATTRIBUTE) {
-            return $this->intAt($tokens, $ptr, 'attribute_closer');
+        if ($code === T_ATTRIBUTE) {
+            return $tokens->pointer($ptr, 'attribute_closer');
         }
 
-        if (($token['bracket_opener'] ?? null) === $ptr) {
-            return $this->intAt($tokens, $ptr, 'bracket_closer');
+        if ($tokens->findPointer($ptr, 'bracket_opener') === $ptr) {
+            return $tokens->pointer($ptr, 'bracket_closer');
         }
 
-        if (($token['scope_opener'] ?? null) === $ptr) {
-            return $this->intAt($tokens, $ptr, 'scope_closer');
+        if ($tokens->findPointer($ptr, 'scope_opener') === $ptr) {
+            return $tokens->pointer($ptr, 'scope_closer');
         }
 
         return $ptr;

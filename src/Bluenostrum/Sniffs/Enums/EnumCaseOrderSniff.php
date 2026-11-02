@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Sniffs\Enums;
 
+use Bluenostrum\Helpers\TokenStack;
 use Override;
 use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Sniffs\Sniff;
 
-use function array_last;
+use function array_column;
+use function array_map;
 use function assert;
-use function count;
 use function implode;
 use function is_int;
-use function is_string;
+use function max;
 use function sprintf;
 use function strtolower;
 use function usort;
@@ -50,13 +51,14 @@ final class EnumCaseOrderSniff implements Sniff
 {
     public const string CODE_INCORRECT_ORDER = 'IncorrectCaseOrder';
 
-    /**
-     * @param array<int, array<string, mixed>> $tokens
-     *
-     * @return CaseInfo
-     */
-    private function buildCaseInfo(File $phpcsFile, array $tokens, int $casePtr, int $blockEnd, string $name): array
-    {
+    /** @return CaseInfo */
+    private function buildCaseInfo(
+        File $phpcsFile,
+        TokenStack $tokens,
+        int $casePtr,
+        int $blockEnd,
+        string $name,
+    ): array {
         $contentStart = $phpcsFile->findFirstOnLine([], $this->findBlockStart($tokens, $casePtr), true);
         assert(is_int($contentStart));
 
@@ -89,8 +91,7 @@ final class EnumCaseOrderSniff implements Sniff
         return $sorted;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function findBlockStart(array $tokens, int $casePtr): int
+    private function findBlockStart(TokenStack $tokens, int $casePtr): int
     {
         $ptr = $this->skipLeadingAttributes($tokens, $casePtr);
 
@@ -98,26 +99,56 @@ final class EnumCaseOrderSniff implements Sniff
     }
 
     /**
+     * Returns the first case out of place, paired with the case expected
+     * in its position, or null when the order is correct.
+     *
+     * @param list<CaseInfo> $actual
+     * @param list<CaseInfo> $expected
+     *
+     * @return array{CaseInfo, CaseInfo}|null
+     */
+    private function findFirstMismatch(array $actual, array $expected): array|null
+    {
+        $pairs = array_map(
+            /**
+             * @param CaseInfo $found
+             * @param CaseInfo $wanted
+             *
+             * @return array{CaseInfo, CaseInfo}
+             */
+            static fn (array $found, array $wanted): array => [$found, $wanted],
+            $actual,
+            $expected,
+        );
+
+        foreach ($pairs as [$found, $wanted]) {
+            if ($found['casePtr'] !== $wanted['casePtr']) {
+                return [$found, $wanted];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * @param list<CaseInfo> $actual
      * @param list<CaseInfo> $expected
      */
-    private function fixOrder(File $phpcsFile, array $actual, array $expected): void
+    private function fixOrder(File $phpcsFile, TokenStack $tokens, array $actual, array $expected): void
     {
-        /** @var array<int, array<string, mixed>> $tokens */
-        $tokens = $phpcsFile->getTokens();
-        $fixer  = $phpcsFile->fixer;
+        $fixer = $phpcsFile->fixer;
+
+        // Only a list with a mismatch is reordered, so it is never empty. The
+        // blocks are in source order: the region runs from the first to the last.
+        assert($actual !== []);
 
         $regionStart = $actual[0]['contentStart'];
-
-        /** @psalm-var CaseInfo $lastCase */
-        $lastCase = array_last($actual);
-
-        $regionEnd = $lastCase['blockEnd'];
+        $regionEnd   = max(array_column($actual, 'blockEnd'));
 
         $blocks = [];
 
         foreach ($expected as $case) {
-            $blocks[] = $this->getTokenContent($tokens, $case['contentStart'], $case['blockEnd']);
+            $blocks[] = $tokens->contentBetween($case['contentStart'], $case['blockEnd']);
         }
 
         $eol        = $phpcsFile->eolChar;
@@ -134,31 +165,14 @@ final class EnumCaseOrderSniff implements Sniff
         $fixer->endChangeset();
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function getTokenContent(array $tokens, int $start, int $end): string
-    {
-        $content = '';
-
-        for ($i = $start; $i <= $end; ++$i) {
-            $tokenContent = $tokens[$i]['content'];
-            assert(is_string($tokenContent));
-
-            $content .= $tokenContent;
-        }
-
-        return $content;
-    }
-
     /**
      * Returns the closest token before the given one that is not whitespace.
-     *
-     * @param array<int, array<string, mixed>> $tokens
      */
-    private function previousNonWhitespace(array $tokens, int $ptr): int
+    private function previousNonWhitespace(TokenStack $tokens, int $ptr): int
     {
         do {
             --$ptr;
-        } while ($tokens[$ptr]['code'] === T_WHITESPACE);
+        } while ($tokens->code($ptr) === T_WHITESPACE);
 
         return $ptr;
     }
@@ -166,17 +180,14 @@ final class EnumCaseOrderSniff implements Sniff
     #[Override]
     public function process(File $phpcsFile, int $stackPtr): void
     {
-        /** @var array<int, array<string, mixed>> $tokens */
-        $tokens = $phpcsFile->getTokens();
+        $tokens = TokenStack::fromFile($phpcsFile);
+        $opener = $tokens->findPointer($stackPtr, 'scope_opener');
 
-        if (($tokens[$stackPtr]['scope_opener'] ?? null) === null) {
+        if ($opener === null) {
             return;
         }
 
-        $opener = $tokens[$stackPtr]['scope_opener'];
-        $closer = $tokens[$stackPtr]['scope_closer'];
-        assert(is_int($opener));
-        assert(is_int($closer));
+        $closer = $tokens->pointer($stackPtr, 'scope_closer');
 
         $cases   = [];
         $casePtr = $opener;
@@ -194,35 +205,26 @@ final class EnumCaseOrderSniff implements Sniff
                 continue;
             }
 
-            $name = $tokens[$namePtr]['content'];
-            assert(is_string($name));
-
-            $cases[] = $this->buildCaseInfo($phpcsFile, $tokens, $casePtr, $semicolon, $name);
+            $cases[] = $this->buildCaseInfo($phpcsFile, $tokens, $casePtr, $semicolon, $tokens->content($namePtr));
         }
 
         $expected = $this->computeExpectedOrder($cases);
 
-        $isCorrect = true;
+        $mismatch = $this->findFirstMismatch($cases, $expected);
 
-        for ($i = 0, $count = count($cases); $i < $count; ++$i) {
-            if ($cases[$i]['casePtr'] !== $expected[$i]['casePtr']) {
-                $isCorrect = false;
-
-                break;
-            }
-        }
-
-        if ($isCorrect) {
+        if ($mismatch === null) {
             return;
         }
+
+        [$found, $wanted] = $mismatch;
 
         $fix = $phpcsFile->addFixableError(
             sprintf(
                 'Enum case "%s" is out of order. Expected "%s" at this position.',
-                $cases[$i]['name'],
-                $expected[$i]['name'],
+                $found['name'],
+                $wanted['name'],
             ),
-            $cases[$i]['casePtr'],
+            $found['casePtr'],
             self::CODE_INCORRECT_ORDER,
         );
 
@@ -230,7 +232,7 @@ final class EnumCaseOrderSniff implements Sniff
             return;
         }
 
-        $this->fixOrder($phpcsFile, $cases, $expected);
+        $this->fixOrder($phpcsFile, $tokens, $cases, $expected);
     }
 
     /** @return list<int|string> */
@@ -240,32 +242,24 @@ final class EnumCaseOrderSniff implements Sniff
         return [T_ENUM];
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function skipLeadingAttributes(array $tokens, int $ptr): int
+    private function skipLeadingAttributes(TokenStack $tokens, int $ptr): int
     {
         $check = $this->previousNonWhitespace($tokens, $ptr);
 
-        while ($tokens[$check]['code'] === T_ATTRIBUTE_END) {
-            $opener = $tokens[$check]['attribute_opener'];
-            assert(is_int($opener));
-
-            $ptr   = $opener;
+        while ($tokens->code($check) === T_ATTRIBUTE_END) {
+            $ptr   = $tokens->pointer($check, 'attribute_opener');
             $check = $this->previousNonWhitespace($tokens, $ptr);
         }
 
         return $ptr;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function skipLeadingDocblock(array $tokens, int $ptr): int
+    private function skipLeadingDocblock(TokenStack $tokens, int $ptr): int
     {
         $check = $this->previousNonWhitespace($tokens, $ptr);
 
-        if ($tokens[$check]['code'] === T_DOC_COMMENT_CLOSE_TAG) {
-            $opener = $tokens[$check]['comment_opener'];
-            assert(is_int($opener));
-
-            return $opener;
+        if ($tokens->code($check) === T_DOC_COMMENT_CLOSE_TAG) {
+            return $tokens->pointer($check, 'comment_opener');
         }
 
         return $ptr;

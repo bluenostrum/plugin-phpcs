@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Sniffs\Enums;
 
+use Bluenostrum\Helpers\TokenStack;
 use Override;
 use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Sniffs\Sniff;
 
-use function assert;
-use function is_int;
-use function is_string;
 use function preg_match;
 use function sprintf;
 
@@ -32,17 +30,14 @@ final class EnumCaseUppercaseSniff implements Sniff
     #[Override]
     public function process(File $phpcsFile, int $stackPtr): void
     {
-        /** @var array<int, array<string, mixed>> $tokens */
-        $tokens = $phpcsFile->getTokens();
+        $tokens = TokenStack::fromFile($phpcsFile);
+        $opener = $tokens->findPointer($stackPtr, 'scope_opener');
 
-        if (($tokens[$stackPtr]['scope_opener'] ?? null) === null) {
+        if ($opener === null) {
             return;
         }
 
-        $opener = $tokens[$stackPtr]['scope_opener'];
-        $closer = $tokens[$stackPtr]['scope_closer'];
-        assert(is_int($opener));
-        assert(is_int($closer));
+        $closer = $tokens->pointer($stackPtr, 'scope_closer');
 
         $ptr = $opener;
 
@@ -54,8 +49,7 @@ final class EnumCaseUppercaseSniff implements Sniff
                 continue;
             }
 
-            $name = $tokens[$namePtr]['content'];
-            assert(is_string($name));
+            $name = $tokens->content($namePtr);
 
             if (preg_match('/^[A-Z][A-Z0-9_]*\z/', $name) === 1) {
                 continue;

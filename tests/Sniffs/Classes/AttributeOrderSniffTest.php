@@ -220,8 +220,8 @@ final class AttributeOrderSniffTest extends TestCase
         $ruleset = new Ruleset($config);
 
         $ruleset->sniffs = [
-            RequireMultiLineArgumentsSniff::class => $ruleset->sniffs[RequireMultiLineArgumentsSniff::class],
-            AttributeOrderSniff::class            => $ruleset->sniffs[AttributeOrderSniff::class],
+            RequireMultiLineArgumentsSniff::class => new RequireMultiLineArgumentsSniff(),
+            AttributeOrderSniff::class            => new AttributeOrderSniff(),
         ];
         $ruleset->populateTokenListeners();
 

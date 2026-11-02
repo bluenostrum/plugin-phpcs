@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Sniffs\Classes;
 
+use Bluenostrum\Helpers\TokenStack;
 use Override;
 use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Sniffs\Sniff;
 
-use function array_last;
+use function array_column;
+use function array_map;
 use function assert;
-use function count;
 use function implode;
 use function in_array;
 use function is_int;
-use function is_string;
+use function max;
 use function sprintf;
 use function strtolower;
 use function usort;
@@ -64,12 +65,8 @@ final class MethodOrderSniff implements Sniff
 
     private const array MODIFIER_CODES = [T_PUBLIC, T_PROTECTED, T_PRIVATE, T_STATIC, T_FINAL, T_ABSTRACT];
 
-    /**
-     * @param array<int, array<string, mixed>> $tokens
-     *
-     * @return MethodInfo
-     */
-    private function buildMethodInfo(File $phpcsFile, array $tokens, int $funcPtr, string $name): array
+    /** @return MethodInfo */
+    private function buildMethodInfo(File $phpcsFile, TokenStack $tokens, int $funcPtr, string $name): array
     {
         $contentStart = $phpcsFile->findFirstOnLine([], $this->findBlockStart($tokens, $funcPtr), true);
         assert(is_int($contentStart));
@@ -105,36 +102,29 @@ final class MethodOrderSniff implements Sniff
         return $sorted;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function findBlockEnd(array $tokens, int $funcPtr): int
+    private function findBlockEnd(TokenStack $tokens, int $funcPtr): int
     {
-        $closer = $tokens[$funcPtr]['scope_closer'] ?? null;
+        $closer = $tokens->findPointer($funcPtr, 'scope_closer');
 
         if ($closer !== null) {
-            assert(is_int($closer));
-
             return $closer;
         }
 
-        $parenCloser = $tokens[$funcPtr]['parenthesis_closer'];
-        assert(is_int($parenCloser));
+        $ptr = $tokens->pointer($funcPtr, 'parenthesis_closer');
 
-        $ptr = $parenCloser;
-
-        while (($tokens[$ptr] ?? null) !== null && $tokens[$ptr]['code'] !== T_SEMICOLON) {
+        while ($tokens->exists($ptr) && $tokens->code($ptr) !== T_SEMICOLON) {
             ++$ptr;
         }
 
         return $ptr;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function findBlockStart(array $tokens, int $funcPtr): int
+    private function findBlockStart(TokenStack $tokens, int $funcPtr): int
     {
         $ptr  = $funcPtr;
         $prev = $this->previousNonWhitespace($tokens, $ptr);
 
-        while (in_array($tokens[$prev]['code'], self::MODIFIER_CODES, true)) {
+        while (in_array($tokens->code($prev), self::MODIFIER_CODES, true)) {
             $ptr  = $prev;
             $prev = $this->previousNonWhitespace($tokens, $ptr);
         }
@@ -145,26 +135,56 @@ final class MethodOrderSniff implements Sniff
     }
 
     /**
+     * Returns the first method out of place, paired with the method expected
+     * in its position, or null when the order is correct.
+     *
+     * @param list<MethodInfo> $actual
+     * @param list<MethodInfo> $expected
+     *
+     * @return array{MethodInfo, MethodInfo}|null
+     */
+    private function findFirstMismatch(array $actual, array $expected): array|null
+    {
+        $pairs = array_map(
+            /**
+             * @param MethodInfo $found
+             * @param MethodInfo $wanted
+             *
+             * @return array{MethodInfo, MethodInfo}
+             */
+            static fn (array $found, array $wanted): array => [$found, $wanted],
+            $actual,
+            $expected,
+        );
+
+        foreach ($pairs as [$found, $wanted]) {
+            if ($found['funcPtr'] !== $wanted['funcPtr']) {
+                return [$found, $wanted];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * @param list<MethodInfo> $actual
      * @param list<MethodInfo> $expected
      */
-    private function fixOrder(File $phpcsFile, array $actual, array $expected): void
+    private function fixOrder(File $phpcsFile, TokenStack $tokens, array $actual, array $expected): void
     {
-        /** @var array<int, array<string, mixed>> $tokens */
-        $tokens = $phpcsFile->getTokens();
-        $fixer  = $phpcsFile->fixer;
+        $fixer = $phpcsFile->fixer;
+
+        // Only a list with a mismatch is reordered, so it is never empty. The
+        // blocks are in source order: the region runs from the first to the last.
+        assert($actual !== []);
 
         $regionStart = $actual[0]['contentStart'];
-
-        /** @psalm-var MethodInfo $lastMethod */
-        $lastMethod = array_last($actual);
-
-        $regionEnd = $lastMethod['blockEnd'];
+        $regionEnd   = max(array_column($actual, 'blockEnd'));
 
         $blocks = [];
 
         foreach ($expected as $method) {
-            $blocks[] = $this->getTokenContent($tokens, $method['contentStart'], $method['blockEnd']);
+            $blocks[] = $tokens->contentBetween($method['contentStart'], $method['blockEnd']);
         }
 
         $eol        = $phpcsFile->eolChar;
@@ -181,31 +201,14 @@ final class MethodOrderSniff implements Sniff
         $fixer->endChangeset();
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function getTokenContent(array $tokens, int $start, int $end): string
-    {
-        $content = '';
-
-        for ($i = $start; $i <= $end; ++$i) {
-            $tokenContent = $tokens[$i]['content'];
-            assert(is_string($tokenContent));
-
-            $content .= $tokenContent;
-        }
-
-        return $content;
-    }
-
     /**
      * Returns the closest token before the given one that is not whitespace.
-     *
-     * @param array<int, array<string, mixed>> $tokens
      */
-    private function previousNonWhitespace(array $tokens, int $ptr): int
+    private function previousNonWhitespace(TokenStack $tokens, int $ptr): int
     {
         do {
             --$ptr;
-        } while ($tokens[$ptr]['code'] === T_WHITESPACE);
+        } while ($tokens->code($ptr) === T_WHITESPACE);
 
         return $ptr;
     }
@@ -213,26 +216,21 @@ final class MethodOrderSniff implements Sniff
     #[Override]
     public function process(File $phpcsFile, int $stackPtr): void
     {
-        /** @var array<int, array<string, mixed>> $tokens */
-        $tokens = $phpcsFile->getTokens();
+        $tokens      = TokenStack::fromFile($phpcsFile);
+        $classOpener = $tokens->findPointer($stackPtr, 'scope_opener');
 
-        if (($tokens[$stackPtr]['scope_opener'] ?? null) === null) {
+        if ($classOpener === null) {
             return;
         }
 
-        $classOpener = $tokens[$stackPtr]['scope_opener'];
-        $classCloser = $tokens[$stackPtr]['scope_closer'];
-        $classLevel  = $tokens[$stackPtr]['level'];
-
-        assert(is_int($classOpener));
-        assert(is_int($classCloser));
-        assert(is_int($classLevel));
+        $classCloser = $tokens->pointer($stackPtr, 'scope_closer');
+        $classLevel  = $tokens->level($stackPtr);
 
         $methods = [];
         $ptr     = $classOpener;
 
         while (($ptr = $phpcsFile->findNext(T_FUNCTION, $ptr + 1, $classCloser)) !== false) {
-            if ($tokens[$ptr]['level'] !== $classLevel + 1) {
+            if ($tokens->level($ptr) !== $classLevel + 1) {
                 continue;
             }
 
@@ -247,27 +245,21 @@ final class MethodOrderSniff implements Sniff
 
         $expected = $this->computeExpectedOrder($methods);
 
-        $isCorrect = true;
+        $mismatch = $this->findFirstMismatch($methods, $expected);
 
-        for ($i = 0, $count = count($methods); $i < $count; ++$i) {
-            if ($methods[$i]['funcPtr'] !== $expected[$i]['funcPtr']) {
-                $isCorrect = false;
-
-                break;
-            }
-        }
-
-        if ($isCorrect) {
+        if ($mismatch === null) {
             return;
         }
+
+        [$found, $wanted] = $mismatch;
 
         $fix = $phpcsFile->addFixableError(
             sprintf(
                 'Method "%s()" is out of order. Expected "%s()" at this position.',
-                $methods[$i]['name'],
-                $expected[$i]['name'],
+                $found['name'],
+                $wanted['name'],
             ),
-            $methods[$i]['funcPtr'],
+            $found['funcPtr'],
             self::CODE_INCORRECT_ORDER,
         );
 
@@ -275,7 +267,7 @@ final class MethodOrderSniff implements Sniff
             return;
         }
 
-        $this->fixOrder($phpcsFile, $methods, $expected);
+        $this->fixOrder($phpcsFile, $tokens, $methods, $expected);
     }
 
     /** @return list<int|string> */
@@ -285,32 +277,24 @@ final class MethodOrderSniff implements Sniff
         return [T_CLASS, T_ENUM];
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function skipLeadingAttributes(array $tokens, int $ptr): int
+    private function skipLeadingAttributes(TokenStack $tokens, int $ptr): int
     {
         $check = $this->previousNonWhitespace($tokens, $ptr);
 
-        while ($tokens[$check]['code'] === T_ATTRIBUTE_END) {
-            $opener = $tokens[$check]['attribute_opener'];
-            assert(is_int($opener));
-
-            $ptr   = $opener;
+        while ($tokens->code($check) === T_ATTRIBUTE_END) {
+            $ptr   = $tokens->pointer($check, 'attribute_opener');
             $check = $this->previousNonWhitespace($tokens, $ptr);
         }
 
         return $ptr;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function skipLeadingDocblock(array $tokens, int $ptr): int
+    private function skipLeadingDocblock(TokenStack $tokens, int $ptr): int
     {
         $check = $this->previousNonWhitespace($tokens, $ptr);
 
-        if ($tokens[$check]['code'] === T_DOC_COMMENT_CLOSE_TAG) {
-            $opener = $tokens[$check]['comment_opener'];
-            assert(is_int($opener));
-
-            return $opener;
+        if ($tokens->code($check) === T_DOC_COMMENT_CLOSE_TAG) {
+            return $tokens->pointer($check, 'comment_opener');
         }
 
         return $ptr;

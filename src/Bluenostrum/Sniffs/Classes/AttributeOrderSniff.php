@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Sniffs\Classes;
 
+use Bluenostrum\Helpers\TokenStack;
 use Override;
 use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Sniffs\Sniff;
 
+use function array_column;
+use function array_map;
 use function assert;
 use function count;
 use function implode;
-use function is_int;
-use function is_string;
+use function max;
 use function sprintf;
 use function strtolower;
 use function usort;
@@ -59,27 +61,27 @@ final class AttributeOrderSniff implements Sniff
      */
     private const array NAME_TOKENS = [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE];
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function checkIntraGroupOrder(File $phpcsFile, array $tokens, int $opener): void
+    private function checkIntraGroupOrder(File $phpcsFile, TokenStack $tokens, int $opener): void
     {
-        $closer = $tokens[$opener]['attribute_closer'];
-        assert(is_int($closer));
+        $closer = $tokens->pointer($opener, 'attribute_closer');
 
         $attributes = $this->collectIntraGroupAttributes($phpcsFile, $tokens, $opener, $closer);
         $expected   = $this->sortByName($attributes);
-        $i          = $this->findFirstMismatch($attributes, $expected);
+        $mismatch   = $this->findFirstMismatch($attributes, $expected);
 
-        if ($i === null) {
+        if ($mismatch === null) {
             return;
         }
+
+        [$found, $wanted] = $mismatch;
 
         $fix = $phpcsFile->addFixableError(
             sprintf(
                 'Attribute %s is out of order. Expected %s at this position.',
-                $attributes[$i]['name'],
-                $expected[$i]['name'],
+                $found['name'],
+                $wanted['name'],
             ),
-            $attributes[$i]['start'],
+            $found['start'],
             self::CODE_INCORRECT_ORDER,
         );
 
@@ -94,33 +96,27 @@ final class AttributeOrderSniff implements Sniff
      * Collects the attribute groups that follow each other, separated by
      * whitespace only, starting at the given group.
      *
-     * @param array<int, array<string, mixed>> $tokens
-     *
      * @return list<AttributeInfo>
      */
-    private function collectConsecutiveGroups(File $phpcsFile, array $tokens, int $firstOpener): array
+    private function collectConsecutiveGroups(File $phpcsFile, TokenStack $tokens, int $firstOpener): array
     {
         $groups = [];
         $ptr    = $firstOpener;
 
         do {
-            $closer = $tokens[$ptr]['attribute_closer'];
-            assert(is_int($closer));
+            $closer = $tokens->pointer($ptr, 'attribute_closer');
 
             $namePtr = $phpcsFile->findNext(self::NAME_TOKENS, $ptr, $closer);
             assert($namePtr !== false);
 
-            $name = $tokens[$namePtr]['content'];
-            assert(is_string($name));
-
             $groups[] = [
-                'name'  => $name,
+                'name'  => $tokens->content($namePtr),
                 'start' => $ptr,
                 'end'   => $closer,
             ];
 
             $ptr = $phpcsFile->findNext(T_WHITESPACE, $closer + 1, null, true);
-        } while ($ptr !== false && $tokens[$ptr]['code'] === T_ATTRIBUTE);
+        } while ($ptr !== false && $tokens->code($ptr) === T_ATTRIBUTE);
 
         return $groups;
     }
@@ -129,19 +125,16 @@ final class AttributeOrderSniff implements Sniff
      * Collects the attributes of one group; each attribute runs from its name
      * to the token before the next top-level comma or the group closer.
      *
-     * @param array<int, array<string, mixed>> $tokens
-     *
      * @return list<AttributeInfo>
      */
-    private function collectIntraGroupAttributes(File $phpcsFile, array $tokens, int $opener, int $closer): array
+    private function collectIntraGroupAttributes(File $phpcsFile, TokenStack $tokens, int $opener, int $closer): array
     {
         $attributes = [];
         $ptr        = $opener;
 
         while (($ptr = $phpcsFile->findNext(self::NAME_TOKENS, $ptr, $closer)) !== false) {
             $start = $ptr;
-            $name  = $tokens[$ptr]['content'];
-            assert(is_string($name));
+            $name  = $tokens->content($ptr);
 
             $ptr = $this->findAttributeBoundary($tokens, $ptr, $closer);
 
@@ -158,23 +151,17 @@ final class AttributeOrderSniff implements Sniff
     /**
      * Returns the position of the top-level comma that ends the attribute
      * starting at the given token, or the group closer when it is the last one.
-     *
-     * @param array<int, array<string, mixed>> $tokens
      */
-    private function findAttributeBoundary(array $tokens, int $ptr, int $closer): int
+    private function findAttributeBoundary(TokenStack $tokens, int $ptr, int $closer): int
     {
         $depth = 0;
 
         while ($ptr < $closer) {
-            $code = $tokens[$ptr]['code'];
-            assert(is_int($code) || is_string($code));
-
-            if ($code === T_COMMA && $depth === 0) {
+            if ($tokens->code($ptr) === T_COMMA && $depth === 0) {
                 break;
             }
 
-            $content = $tokens[$ptr]['content'];
-            assert(is_string($content));
+            $content = $tokens->content($ptr);
 
             if ($content === '(') {
                 ++$depth;
@@ -191,17 +178,32 @@ final class AttributeOrderSniff implements Sniff
     }
 
     /**
-     * Returns the position of the first attribute whose name differs from the
-     * expected order, or null when the order is correct.
+     * Returns the first attribute whose name differs from the expected order,
+     * paired with the attribute expected in its place, or null when the order
+     * is correct.
      *
      * @param list<AttributeInfo> $actual
      * @param list<AttributeInfo> $expected
+     *
+     * @return array{AttributeInfo, AttributeInfo}|null
      */
-    private function findFirstMismatch(array $actual, array $expected): int|null
+    private function findFirstMismatch(array $actual, array $expected): array|null
     {
-        foreach ($actual as $i => $attribute) {
-            if ($attribute['name'] !== $expected[$i]['name']) {
-                return $i;
+        $pairs = array_map(
+            /**
+             * @param AttributeInfo $found
+             * @param AttributeInfo $wanted
+             *
+             * @return array{AttributeInfo, AttributeInfo}
+             */
+            static fn (array $found, array $wanted): array => [$found, $wanted],
+            $actual,
+            $expected,
+        );
+
+        foreach ($pairs as [$found, $wanted]) {
+            if ($found['name'] !== $wanted['name']) {
+                return [$found, $wanted];
             }
         }
 
@@ -209,27 +211,27 @@ final class AttributeOrderSniff implements Sniff
     }
 
     /**
-     * @param array<int, array<string, mixed>> $tokens
-     * @param list<AttributeInfo>              $actual
-     * @param list<AttributeInfo>              $expected
+     * @param list<AttributeInfo> $actual
+     * @param list<AttributeInfo> $expected
      */
-    private function fixGroupOrder(File $phpcsFile, array $tokens, array $actual, array $expected): void
+    private function fixGroupOrder(File $phpcsFile, TokenStack $tokens, array $actual, array $expected): void
     {
-        assert($actual !== []);
+        // Groups can only be out of order when there are at least two of them,
+        // in source order: the region runs from the first to the last.
+        assert(count($actual) >= 2);
 
         $fixer = $phpcsFile->fixer;
 
         $regionStart = $actual[0]['start'];
-        $lastGroup   = $actual[count($actual) - 1];
-        $regionEnd   = $lastGroup['end'];
+        $regionEnd   = max(array_column($actual, 'end'));
 
         // Capture the whitespace between first two groups as the separator.
-        $separator = $this->getTokenContent($tokens, $actual[0]['end'] + 1, $actual[1]['start'] - 1);
+        $separator = $tokens->contentBetween($actual[0]['end'] + 1, $actual[1]['start'] - 1);
 
         $blocks = [];
 
         foreach ($expected as $group) {
-            $blocks[] = $this->getTokenContent($tokens, $group['start'], $group['end']);
+            $blocks[] = $tokens->contentBetween($group['start'], $group['end']);
         }
 
         $newContent = implode($separator, $blocks);
@@ -245,13 +247,10 @@ final class AttributeOrderSniff implements Sniff
         $fixer->endChangeset();
     }
 
-    /**
-     * @param array<int, array<string, mixed>> $tokens
-     * @param list<AttributeInfo>              $expected
-     */
+    /** @param list<AttributeInfo> $expected */
     private function fixIntraGroupOrder(
         File $phpcsFile,
-        array $tokens,
+        TokenStack $tokens,
         int $opener,
         int $closer,
         array $expected,
@@ -261,7 +260,7 @@ final class AttributeOrderSniff implements Sniff
         $blocks = [];
 
         foreach ($expected as $attr) {
-            $blocks[] = $this->getTokenContent($tokens, $attr['start'], $attr['end']);
+            $blocks[] = $tokens->contentBetween($attr['start'], $attr['end']);
         }
 
         $newContent = '#[' . implode(', ', $blocks) . ']';
@@ -277,34 +276,17 @@ final class AttributeOrderSniff implements Sniff
         $fixer->endChangeset();
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function getTokenContent(array $tokens, int $start, int $end): string
-    {
-        $content = '';
-
-        for ($i = $start; $i <= $end; ++$i) {
-            $tokenContent = $tokens[$i]['content'];
-            assert(is_string($tokenContent));
-
-            $content .= $tokenContent;
-        }
-
-        return $content;
-    }
-
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function hasPrecedingAttributeGroup(File $phpcsFile, array $tokens, int $stackPtr): bool
+    private function hasPrecedingAttributeGroup(File $phpcsFile, TokenStack $tokens, int $stackPtr): bool
     {
         $previous = $phpcsFile->findPrevious(T_WHITESPACE, $stackPtr - 1, null, true);
 
-        return $previous !== false && $tokens[$previous]['code'] === T_ATTRIBUTE_END;
+        return $previous !== false && $tokens->code($previous) === T_ATTRIBUTE_END;
     }
 
     #[Override]
     public function process(File $phpcsFile, int $stackPtr): void
     {
-        /** @var array<int, array<string, mixed>> $tokens */
-        $tokens = $phpcsFile->getTokens();
+        $tokens = TokenStack::fromFile($phpcsFile);
 
         // Skip if this is not the first attribute group in a sequence.
         if ($this->hasPrecedingAttributeGroup($phpcsFile, $tokens, $stackPtr)) {
@@ -313,9 +295,9 @@ final class AttributeOrderSniff implements Sniff
 
         $groups   = $this->collectConsecutiveGroups($phpcsFile, $tokens, $stackPtr);
         $expected = $this->sortByName($groups);
-        $i        = $this->findFirstMismatch($groups, $expected);
+        $mismatch = $this->findFirstMismatch($groups, $expected);
 
-        if ($i === null) {
+        if ($mismatch === null) {
             // Groups are sorted — still check within each group.
             foreach ($groups as $group) {
                 $this->checkIntraGroupOrder($phpcsFile, $tokens, $group['start']);
@@ -324,13 +306,15 @@ final class AttributeOrderSniff implements Sniff
             return;
         }
 
+        [$found, $wanted] = $mismatch;
+
         $fix = $phpcsFile->addFixableError(
             sprintf(
                 'Attribute #[%s] is out of order. Expected #[%s] at this position.',
-                $groups[$i]['name'],
-                $expected[$i]['name'],
+                $found['name'],
+                $wanted['name'],
             ),
-            $groups[$i]['start'],
+            $found['start'],
             self::CODE_INCORRECT_ORDER,
         );
 

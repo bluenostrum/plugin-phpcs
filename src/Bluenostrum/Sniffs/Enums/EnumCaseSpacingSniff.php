@@ -4,14 +4,10 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Sniffs\Enums;
 
+use Bluenostrum\Helpers\TokenStack;
 use Override;
 use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Sniffs\Sniff;
-
-use function assert;
-use function count;
-use function is_int;
-use function is_string;
 
 use const T_ATTRIBUTE_END;
 use const T_DOC_COMMENT_CLOSE_TAG;
@@ -36,18 +32,50 @@ final class EnumCaseSpacingSniff implements Sniff
     public const string CODE_INCORRECT_BLANK_LINE = 'IncorrectBlankLine';
 
     /**
-     * @param array<int, array<string, mixed>> $tokens
+     * Checks the gap between the previous case's semicolon and the given case.
      *
-     * @return list<CaseInfo>
+     * @param CaseInfo $case
      */
-    private function collectCases(File $phpcsFile, array $tokens, int $stackPtr): array
+    private function checkGap(File $phpcsFile, TokenStack $tokens, int $prevSemicolon, array $case): void
     {
-        $opener    = $tokens[$stackPtr]['scope_opener'];
-        $closer    = $tokens[$stackPtr]['scope_closer'];
-        $enumLevel = $tokens[$stackPtr]['level'];
-        assert(is_int($opener));
-        assert(is_int($closer));
-        assert(is_int($enumLevel));
+        $blockStart = $case['blockStart'];
+        $blankLines = $tokens->line($blockStart) - $tokens->line($prevSemicolon) - 1;
+
+        if ($blankLines === 1) {
+            return;
+        }
+
+        $regionStart = $prevSemicolon + 1;
+        $regionEnd   = $blockStart - 1;
+
+        if ($regionStart > $regionEnd || ! $this->isWhitespaceRegion($tokens, $regionStart, $regionEnd)) {
+            $phpcsFile->addError(
+                'Enum cases must be separated by exactly one blank line.',
+                $case['casePtr'],
+                self::CODE_INCORRECT_BLANK_LINE,
+            );
+
+            return;
+        }
+
+        $fix = $phpcsFile->addFixableError(
+            'Enum cases must be separated by exactly one blank line.',
+            $case['casePtr'],
+            self::CODE_INCORRECT_BLANK_LINE,
+        );
+
+        if (! $fix) {
+            return;
+        }
+
+        $this->fixSpacing($phpcsFile, $tokens, $regionStart, $regionEnd, $blockStart);
+    }
+
+    /** @return list<CaseInfo> */
+    private function collectCases(File $phpcsFile, TokenStack $tokens, int $stackPtr, int $opener): array
+    {
+        $closer    = $tokens->pointer($stackPtr, 'scope_closer');
+        $enumLevel = $tokens->level($stackPtr);
 
         $cases = [];
         $ptr   = $opener;
@@ -55,7 +83,7 @@ final class EnumCaseSpacingSniff implements Sniff
         while (($casePtr = $phpcsFile->findNext(T_ENUM_CASE, $ptr + 1, $closer)) !== false) {
             $ptr = $casePtr;
 
-            if ($tokens[$casePtr]['level'] !== $enumLevel + 1) {
+            if ($tokens->level($casePtr) !== $enumLevel + 1) {
                 continue;
             }
 
@@ -76,8 +104,7 @@ final class EnumCaseSpacingSniff implements Sniff
         return $cases;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function findBlockStart(array $tokens, int $casePtr): int
+    private function findBlockStart(TokenStack $tokens, int $casePtr): int
     {
         $ptr = $this->skipLeadingAttributes($tokens, $casePtr);
 
@@ -86,11 +113,14 @@ final class EnumCaseSpacingSniff implements Sniff
 
     /**
      * Splits the region between two cases and fixes it to a single blank line.
-     *
-     * @param array<int, array<string, mixed>> $tokens
      */
-    private function fixSpacing(File $phpcsFile, array $tokens, int $regionStart, int $regionEnd, int $blockStart): void
-    {
+    private function fixSpacing(
+        File $phpcsFile,
+        TokenStack $tokens,
+        int $regionStart,
+        int $regionEnd,
+        int $blockStart,
+    ): void {
         $eol    = $phpcsFile->eolChar;
         $indent = $this->getLineIndent($tokens, $blockStart);
 
@@ -105,31 +135,26 @@ final class EnumCaseSpacingSniff implements Sniff
         $fixer->endChangeset();
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function getLineIndent(array $tokens, int $stackPtr): string
+    private function getLineIndent(TokenStack $tokens, int $stackPtr): string
     {
-        $line  = $this->lineOf($tokens, $stackPtr);
+        $line  = $tokens->line($stackPtr);
         $first = $stackPtr;
 
-        while ($first > 0 && $this->lineOf($tokens, $first - 1) === $line) {
+        while ($first > 0 && $tokens->line($first - 1) === $line) {
             --$first;
         }
 
-        if ($tokens[$first]['code'] !== T_WHITESPACE) {
+        if ($tokens->code($first) !== T_WHITESPACE) {
             return '';
         }
 
-        $content = $tokens[$first]['content'];
-        assert(is_string($content));
-
-        return $content;
+        return $tokens->content($first);
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function isWhitespaceRegion(array $tokens, int $start, int $end): bool
+    private function isWhitespaceRegion(TokenStack $tokens, int $start, int $end): bool
     {
         for ($i = $start; $i <= $end; ++$i) {
-            if ($tokens[$i]['code'] !== T_WHITESPACE) {
+            if ($tokens->code($i) !== T_WHITESPACE) {
                 return false;
             }
         }
@@ -137,61 +162,24 @@ final class EnumCaseSpacingSniff implements Sniff
         return true;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function lineOf(array $tokens, int $ptr): int
-    {
-        $line = $tokens[$ptr]['line'];
-        assert(is_int($line));
-
-        return $line;
-    }
-
     #[Override]
     public function process(File $phpcsFile, int $stackPtr): void
     {
-        /** @var array<int, array<string, mixed>> $tokens */
-        $tokens = $phpcsFile->getTokens();
+        $tokens = TokenStack::fromFile($phpcsFile);
+        $opener = $tokens->findPointer($stackPtr, 'scope_opener');
 
-        if (($tokens[$stackPtr]['scope_opener'] ?? null) === null) {
+        if ($opener === null) {
             return;
         }
 
-        $cases = $this->collectCases($phpcsFile, $tokens, $stackPtr);
+        $prevSemicolon = null;
 
-        for ($i = 1, $count = count($cases); $i < $count; ++$i) {
-            $prevSemicolon = $cases[$i - 1]['semicolon'];
-            $blockStart    = $cases[$i]['blockStart'];
-
-            $blankLines = $this->lineOf($tokens, $blockStart) - $this->lineOf($tokens, $prevSemicolon) - 1;
-
-            if ($blankLines === 1) {
-                continue;
+        foreach ($this->collectCases($phpcsFile, $tokens, $stackPtr, $opener) as $case) {
+            if ($prevSemicolon !== null) {
+                $this->checkGap($phpcsFile, $tokens, $prevSemicolon, $case);
             }
 
-            $regionStart = $prevSemicolon + 1;
-            $regionEnd   = $blockStart - 1;
-
-            if ($regionStart > $regionEnd || ! $this->isWhitespaceRegion($tokens, $regionStart, $regionEnd)) {
-                $phpcsFile->addError(
-                    'Enum cases must be separated by exactly one blank line.',
-                    $cases[$i]['casePtr'],
-                    self::CODE_INCORRECT_BLANK_LINE,
-                );
-
-                continue;
-            }
-
-            $fix = $phpcsFile->addFixableError(
-                'Enum cases must be separated by exactly one blank line.',
-                $cases[$i]['casePtr'],
-                self::CODE_INCORRECT_BLANK_LINE,
-            );
-
-            if (! $fix) {
-                continue;
-            }
-
-            $this->fixSpacing($phpcsFile, $tokens, $regionStart, $regionEnd, $blockStart);
+            $prevSemicolon = $case['semicolon'];
         }
     }
 
@@ -202,42 +190,33 @@ final class EnumCaseSpacingSniff implements Sniff
         return [T_ENUM];
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function skipBackwardsOverWhitespace(array $tokens, int $ptr): int
+    private function skipBackwardsOverWhitespace(TokenStack $tokens, int $ptr): int
     {
-        while ($tokens[$ptr]['code'] === T_WHITESPACE) {
+        while ($tokens->code($ptr) === T_WHITESPACE) {
             --$ptr;
         }
 
         return $ptr;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function skipLeadingAttributes(array $tokens, int $ptr): int
+    private function skipLeadingAttributes(TokenStack $tokens, int $ptr): int
     {
         $check = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
 
-        while ($tokens[$check]['code'] === T_ATTRIBUTE_END) {
-            $opener = $tokens[$check]['attribute_opener'];
-            assert(is_int($opener));
-
-            $ptr   = $opener;
+        while ($tokens->code($check) === T_ATTRIBUTE_END) {
+            $ptr   = $tokens->pointer($check, 'attribute_opener');
             $check = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
         }
 
         return $ptr;
     }
 
-    /** @param array<int, array<string, mixed>> $tokens */
-    private function skipLeadingDocblock(array $tokens, int $ptr): int
+    private function skipLeadingDocblock(TokenStack $tokens, int $ptr): int
     {
         $check = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
 
-        if ($tokens[$check]['code'] === T_DOC_COMMENT_CLOSE_TAG) {
-            $opener = $tokens[$check]['comment_opener'];
-            assert(is_int($opener));
-
-            return $opener;
+        if ($tokens->code($check) === T_DOC_COMMENT_CLOSE_TAG) {
+            return $tokens->pointer($check, 'comment_opener');
         }
 
         return $ptr;

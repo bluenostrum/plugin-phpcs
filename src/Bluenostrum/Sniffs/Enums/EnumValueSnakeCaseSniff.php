@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Sniffs\Enums;
 
+use Bluenostrum\Helpers\TokenStack;
 use Override;
 use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Sniffs\Sniff;
 
-use function assert;
-use function is_int;
-use function is_string;
 use function preg_match;
 use function sprintf;
 use function substr;
@@ -35,10 +33,8 @@ final class EnumValueSnakeCaseSniff implements Sniff
 
     /**
      * Validates the snake_case rule for the value of a single case.
-     *
-     * @param array<int, array<string, mixed>> $tokens
      */
-    private function checkValue(File $phpcsFile, array $tokens, int $casePtr): void
+    private function checkValue(File $phpcsFile, TokenStack $tokens, int $casePtr): void
     {
         $end      = $phpcsFile->findEndOfStatement($casePtr);
         $equalPtr = $phpcsFile->findNext(T_EQUAL, $casePtr, $end);
@@ -49,14 +45,11 @@ final class EnumValueSnakeCaseSniff implements Sniff
 
         $valuePtr = $phpcsFile->findNext(T_WHITESPACE, $equalPtr + 1, $end, true);
 
-        if ($valuePtr === false || $tokens[$valuePtr]['code'] !== T_CONSTANT_ENCAPSED_STRING) {
+        if ($valuePtr === false || $tokens->code($valuePtr) !== T_CONSTANT_ENCAPSED_STRING) {
             return;
         }
 
-        $raw = $tokens[$valuePtr]['content'];
-        assert(is_string($raw));
-
-        $value = substr($raw, 1, -1);
+        $value = substr($tokens->content($valuePtr), 1, -1);
 
         if (preg_match('/^[a-z0-9]+(_[a-z0-9]+)*\z/', $value) === 1) {
             return;
@@ -81,17 +74,14 @@ final class EnumValueSnakeCaseSniff implements Sniff
     #[Override]
     public function process(File $phpcsFile, int $stackPtr): void
     {
-        /** @var array<int, array<string, mixed>> $tokens */
-        $tokens = $phpcsFile->getTokens();
+        $tokens = TokenStack::fromFile($phpcsFile);
+        $opener = $tokens->findPointer($stackPtr, 'scope_opener');
 
-        if (($tokens[$stackPtr]['scope_opener'] ?? null) === null) {
+        if ($opener === null) {
             return;
         }
 
-        $opener = $tokens[$stackPtr]['scope_opener'];
-        $closer = $tokens[$stackPtr]['scope_closer'];
-        assert(is_int($opener));
-        assert(is_int($closer));
+        $closer = $tokens->pointer($stackPtr, 'scope_closer');
 
         if (! $this->isStringBacked($phpcsFile, $stackPtr, $opener)) {
             return;
