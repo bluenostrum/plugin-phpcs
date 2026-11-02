@@ -25,7 +25,7 @@
         "phpunit/phpunit": "^13.4.6",
         "roave/security-advisories": "dev-latest",
         "shipmonk/composer-dependency-analyser": "^1.8",
-        "vimeo/psalm": "^6.20.5",
+        "vimeo/psalm": "^7.0.0",
         "webmozart/assert": "^2.5"
     },
     "repositories": [
