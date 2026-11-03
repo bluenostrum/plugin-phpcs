@@ -9,6 +9,8 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-11-03
+
 ### Added
 
 - `Bluenostrum.Formatting.StatementSpacing` requires, and fixes, a blank line after a statement that assigns to a variable or calls a method, before the next statement: `$object->methodCall();`, a blank line, then `$object->anotherMethodCall();`. Methods chained in one statement are one statement, and instance, nullsafe and static calls all count; function calls do not. With no two assignments adjacent, `Generic.Formatting.MultipleStatementAlignment` has nothing to align, so each assignment operator keeps a single space. A comment on the statement's line stays with it, the last statement of a block needs no blank line before `}`, and statements in a control structure's condition and property and constant declarations are left alone.
@@ -43,6 +45,7 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 - The sniffs read the token stack through the internal `Bluenostrum\Helpers\TokenStack`, which checks the type of every token field it reads, so a malformed token raises an `UnexpectedValueException` or `OutOfBoundsException` instead of being read as `null`. What the sniffs report and fix is unchanged.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/1.13.0...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/1.14.0...HEAD
+[1.14.0]: https://github.com/bluenostrum/plugin-phpcs/compare/1.13.0...1.14.0
 [1.13.0]: https://github.com/bluenostrum/plugin-phpcs/compare/1.12.1...1.13.0
 [1.12.1]: https://github.com/bluenostrum/plugin-phpcs/compare/1.12.0...1.12.1
