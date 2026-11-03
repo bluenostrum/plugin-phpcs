@@ -41,7 +41,7 @@ final class PhpcsCommandTest extends TestCase
         $process = new Process(
             [PHP_BINARY, __DIR__ . '/run.php', 'phpcs', '--no-ansi', ...$arguments],
             $project->root,
-            ['XDEBUG_MODE' => 'off'],
+            ['COMPOSER' => false, 'XDEBUG_MODE' => 'off'],
         );
 
         $process->run();

@@ -140,4 +140,4 @@ are excluded.
 
 `extra.bluenostrum.plugin` in this package's `composer.json` declares the `phpcs` command, the
 `phpcs` settings key and the generated `phpcs.xml.dist` to `bluenostrum/plugin-captainhook`, whose
-`check` runs the command and whose `doctor` requires the generated file ignored and never tracked.
+`verify` runs the command and whose `doctor` requires the generated file ignored and never tracked.
