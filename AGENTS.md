@@ -10,7 +10,7 @@ This is a PHP_CodeSniffer standard (`bluenostrum/plugin-phpcs`) providing custom
 
 A composer script runs one tool and passes arguments through (`composer phpstan -- src/Bluenostrum/Sniffs`): `phpstan`, `psalm`, `phpunit`, `phpcs`, `phpcbf`, `rector` (dry run), `fix` (rector then phpcbf), `lint`, `deps` (the shared configuration of `bluenostrum/plugin-dependency-analyser`, with the ignores under `extra.bluenostrum.dependency-analyser` in `composer.json`), `coverage`, `infection` (whole tree, 100% MSI, with the shared configuration of `bluenostrum/plugin-infection`) and `infection-diff` (files changed against `origin/main`). Also `composer audit`, `composer validate --strict`, `composer normalize --dry-run`.
 
-The pipelines and the git hooks come from `bluenostrum/plugin-captainhook` (`extra.captainhook.config` in `composer.json`). This repository runs the package's default pipelines, except `ci`, which `extra.bluenostrum-dev.ci` in `composer.json` extends with `composer infection`.
+The pipelines and the git hooks come from `bluenostrum/plugin-captainhook` (`extra.captainhook.config` in `composer.json`). This repository runs the package's default pipelines, except `ci`, which `extra.bluenostrum.captainhook.ci` in `composer.json` extends with `composer infection`.
 
 | Command | Runs | Use |
 |---|---|---|
