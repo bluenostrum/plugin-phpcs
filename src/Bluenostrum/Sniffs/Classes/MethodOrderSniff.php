@@ -69,6 +69,7 @@ final class MethodOrderSniff implements Sniff
     private function buildMethodInfo(File $phpcsFile, TokenStack $tokens, int $funcPtr, string $name): array
     {
         $contentStart = $phpcsFile->findFirstOnLine([], $this->findBlockStart($tokens, $funcPtr), true);
+
         assert(is_int($contentStart));
 
         return [
@@ -121,11 +122,13 @@ final class MethodOrderSniff implements Sniff
 
     private function findBlockStart(TokenStack $tokens, int $funcPtr): int
     {
-        $ptr  = $funcPtr;
+        $ptr = $funcPtr;
+
         $prev = $this->previousNonWhitespace($tokens, $ptr);
 
         while (in_array($tokens->code($prev), self::MODIFIER_CODES, true)) {
-            $ptr  = $prev;
+            $ptr = $prev;
+
             $prev = $this->previousNonWhitespace($tokens, $ptr);
         }
 
@@ -227,7 +230,8 @@ final class MethodOrderSniff implements Sniff
         }
 
         $classCloser = $tokens->pointer($stackPtr, 'scope_closer');
-        $classLevel  = $tokens->level($stackPtr);
+
+        $classLevel = $tokens->level($stackPtr);
 
         $methods = [];
 

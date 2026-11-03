@@ -16,7 +16,7 @@
     <rule ref="Bluenostrum.Enums.EnumCaseSpacing"/>
     <rule ref="Bluenostrum.Enums.EnumCaseUppercase"/>
     <rule ref="Bluenostrum.Enums.EnumValueSnakeCase"/>
-    <rule ref="Bluenostrum.Formatting.AssignmentAlignment"/>
+    <rule ref="Bluenostrum.Formatting.StatementSpacing"/>
     <rule ref="Bluenostrum.Webmozart.Assert"/>
 
     <!-- Additional rules -->
@@ -38,15 +38,6 @@
             <property name="forbiddenClasses" type="array">
                 <element key="DateTime" value="DateTimeImmutable"/>
             </property>
-        </properties>
-    </rule>
-
-    <!-- Align consecutive assignments with 2 spaces at most: an assignment that would need more
-         starts a group of its own, with one space, after the blank line
-         Bluenostrum.Formatting.AssignmentAlignment requires. -->
-    <rule ref="Generic.Formatting.MultipleStatementAlignment">
-        <properties>
-            <property name="maxPadding" value="2"/>
         </properties>
     </rule>
 

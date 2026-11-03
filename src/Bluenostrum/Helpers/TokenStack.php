@@ -9,6 +9,7 @@ use PHP_CodeSniffer\Files\File;
 use UnexpectedValueException;
 
 use function array_key_exists;
+use function array_key_last;
 use function is_array;
 use function is_int;
 use function is_string;
@@ -95,15 +96,6 @@ final readonly class TokenStack
         return new self($phpcsFile->getTokens());
     }
 
-    /**
-     * True when the token carries the field, such as `nested_parenthesis`, which PHP_CodeSniffer
-     * sets only on a token inside parentheses.
-     */
-    public function has(int $ptr, string $field): bool
-    {
-        return array_key_exists($field, $this->token($ptr));
-    }
-
     private function integer(int $ptr, string $field): int
     {
         return $this->findInteger($ptr, $field) ?? throw $this->missingField($ptr, $field);
@@ -122,6 +114,21 @@ final readonly class TokenStack
     private function missingField(int $ptr, string $field): UnexpectedValueException
     {
         return new UnexpectedValueException(sprintf('Token %d has no valid "%s" field.', $ptr, $field));
+    }
+
+    /**
+     * Returns the opening parenthesis of the innermost parentheses the token lies in, from its
+     * `nested_parenthesis`, or null when it lies in none.
+     */
+    public function parenthesis(int $ptr): int|null
+    {
+        $token = $this->token($ptr);
+
+        $opener = array_key_exists('nested_parenthesis', $token) && is_array($token['nested_parenthesis'])
+            ? array_key_last($token['nested_parenthesis'])
+            : null;
+
+        return is_int($opener) ? $opener : null;
     }
 
     /**

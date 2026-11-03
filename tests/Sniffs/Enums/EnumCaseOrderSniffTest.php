@@ -73,6 +73,7 @@ final class EnumCaseOrderSniffTest extends TestCase
         $path = self::FIXTURE_DIR . $fixture;
 
         $localFile = new LocalFile($path, $ruleset, $config);
+
         $localFile->process();
 
         return $localFile;
@@ -122,6 +123,7 @@ final class EnumCaseOrderSniffTest extends TestCase
         $content = str_replace("\n", "\r\n", (string) file_get_contents(self::FIXTURE_DIR . 'WrongOrderSpaced.inc'));
 
         $dummyFile = new DummyFile($content, new Ruleset($config), $config);
+
         $dummyFile->process();
 
         $dummyFile->fixer->fixFile();

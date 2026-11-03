@@ -47,6 +47,7 @@ final readonly class ProjectPaths
     private static function composer(string $root): array
     {
         $file = $root . '/composer.json';
+
         $json = is_readable($file) ? file_get_contents($file) : false;
 
         if ($json === false) {

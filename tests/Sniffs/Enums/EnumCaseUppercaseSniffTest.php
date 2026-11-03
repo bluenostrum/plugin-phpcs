@@ -73,6 +73,7 @@ final class EnumCaseUppercaseSniffTest extends TestCase
         $path = self::FIXTURE_DIR . $fixture;
 
         $localFile = new LocalFile($path, $ruleset, $config);
+
         $localFile->process();
 
         return $localFile;
@@ -105,6 +106,7 @@ final class EnumCaseUppercaseSniffTest extends TestCase
         $errors = $this->getErrorsForFixture('WrongCase.inc');
 
         Assert::assertCount(3, $errors);
+
         Assert::assertContains(self::SNIFF_CODE . '.NotUppercase', $errors);
     }
 }

@@ -60,6 +60,7 @@ final class EnumCaseOrderSniff implements Sniff
         string $name,
     ): array {
         $contentStart = $phpcsFile->findFirstOnLine([], $this->findBlockStart($tokens, $casePtr), true);
+
         assert(is_int($contentStart));
 
         return [
@@ -183,6 +184,7 @@ final class EnumCaseOrderSniff implements Sniff
     public function process(File $phpcsFile, int $stackPtr): void
     {
         $tokens = TokenStack::fromFile($phpcsFile);
+
         $opener = $tokens->findPointer($stackPtr, 'scope_opener');
 
         if ($opener === null) {

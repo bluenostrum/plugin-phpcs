@@ -103,15 +103,22 @@ final class ConfigurationGuardTest extends TestCase
     private function project(): TemporaryProject
     {
         $project = new TemporaryProject();
+
         $project->composer([
             'autoload' => ['psr-4' => ['Acme\\' => 'src/', 'Acme\\Lib\\' => 'lib/']],
             'autoload-dev' => ['psr-4' => ['Acme\\Tests\\' => 'tests/']],
         ]);
+
         $project->write('src/Acme/Thing.php');
+
         $project->write('src/Acme/Other.php');
+
         $project->write('lib/notes.txt', 'Nothing to check.');
+
         $project->write('tests/ThingTest.php');
+
         $project->write('tests/Fixture/Broken.php');
+
         $project->write('bin/console', "#!/usr/bin/env php\n<?php\n");
 
         return $project;
@@ -373,13 +380,16 @@ final class ConfigurationGuardTest extends TestCase
     public function testJudgesAnAutoloadedFile(): void
     {
         $project = $this->project();
+
         $project->composer([
             'autoload' => ['psr-4' => ['Acme\\' => 'src/'], 'files' => ['helpers.php']],
             'autoload-dev' => ['psr-4' => ['Acme\\Tests\\' => 'tests/']],
         ]);
+
         $project->write('helpers.php');
 
         Assert::assertSame('', $this->guard($project->root, self::STANDARD . '<file>helpers.php</file>'));
+
         Assert::assertSame(
             $this->failure([
                 'The configuration switches Generic.Files.LineLength off for all of helpers.php' . self::SCOPE_IT,
@@ -398,11 +408,14 @@ final class ConfigurationGuardTest extends TestCase
         $workspace = new TemporaryProject();
 
         $shared = $workspace->root . '/app-shared';
+
         $workspace->write(
             'app/composer.json',
             sprintf('{"autoload": {"psr-4": {"Acme\\\\": ["src/", "%s"]}}}', $shared),
         );
+
         $workspace->write('app/src/Thing.php');
+
         $workspace->write('app-shared/Shared.php');
 
         $app = $workspace->root . '/app';
@@ -417,18 +430,22 @@ final class ConfigurationGuardTest extends TestCase
     public function testPhpCodeSnifferStopsOnAWeakerConfiguration(): void
     {
         $project = $this->project();
+
         $project->write(
             'phpcs.xml.dist',
             '<?xml version="1.0"?><ruleset>' . self::STANDARD . '<exclude-pattern>tests/*</exclude-pattern></ruleset>',
         );
 
         $process = new Process([PHP_BINARY, dirname(__DIR__, 2) . '/vendor/bin/phpcs', '--no-cache'], $project->root);
+
         $process->run();
 
         $weakening = 'The configuration excludes all of tests: exclude only the files or directories that need it.';
 
         Assert::assertSame(ExitCode::PROCESS_ERROR, $process->getExitCode());
+
         Assert::assertSame('', $process->getOutput());
+
         Assert::assertSame($this->failure([$weakening]), $process->getErrorOutput());
     }
 
@@ -436,7 +453,9 @@ final class ConfigurationGuardTest extends TestCase
     public function testStopsARunItCannotCheck(): void
     {
         $project = $this->project();
+
         $project->write('composer.json', '{');
+
         $project->write('phpcs.xml.dist', '<?xml version="1.0"?><ruleset>' . self::STANDARD . '</ruleset>');
 
         $previous = getcwd();
@@ -454,7 +473,9 @@ final class ConfigurationGuardTest extends TestCase
                 . $project->root . '/composer.json is not valid JSON.' . PHP_EOL . PHP_EOL,
                 $deepExitException->getMessage(),
             );
+
             Assert::assertSame(ExitCode::PROCESS_ERROR, $deepExitException->getCode());
+
             Assert::assertInstanceOf(RuntimeException::class, $deepExitException->getPrevious());
         } finally {
             chdir($previous);

@@ -224,6 +224,7 @@ final readonly class ConfigurationAudit
     private function settingMessages(Config $configured): array
     {
         $messages = [];
+
         $settings = [
             'error'   => [$configured->errorSeverity, $this->reference->config->errorSeverity],
             'warning' => [$configured->warningSeverity, $this->reference->config->warningSeverity],
@@ -276,7 +277,8 @@ final readonly class ConfigurationAudit
      */
     private function severityMessages(ConfigurationReference $configured): array
     {
-        $sniffs  = array_flip($this->reference->codes());
+        $sniffs = array_flip($this->reference->codes());
+
         $lowered = [];
 
         foreach (array_keys($configured->ruleset->ruleset) as $code) {

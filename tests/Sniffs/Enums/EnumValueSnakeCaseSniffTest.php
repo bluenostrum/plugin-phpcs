@@ -61,6 +61,7 @@ final class EnumValueSnakeCaseSniffTest extends TestCase
         $path = self::FIXTURE_DIR . $fixture;
 
         $localFile = new LocalFile($path, $ruleset, $config);
+
         $localFile->process();
 
         return $localFile;

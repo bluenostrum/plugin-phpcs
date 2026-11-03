@@ -27,6 +27,7 @@ final readonly class MessageCode
     public static function chain(string $code): array
     {
         $parts = explode('.', $code);
+
         $chain = [];
 
         for ($length = count($parts); $length > 0; --$length) {

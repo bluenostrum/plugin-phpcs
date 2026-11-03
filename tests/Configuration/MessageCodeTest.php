@@ -25,6 +25,7 @@ final class MessageCodeTest extends TestCase
             ],
             MessageCode::chain('Generic.Files.LineLength.TooLong'),
         );
+
         Assert::assertSame(['Generic'], MessageCode::chain('Generic'));
     }
 
@@ -32,9 +33,13 @@ final class MessageCodeTest extends TestCase
     public function testFindsTheSniffOfACode(): void
     {
         Assert::assertSame('Generic.Files.LineLength', MessageCode::sniff('Generic.Files.LineLength.TooLong'));
+
         Assert::assertSame('Generic.Files.LineLength', MessageCode::sniff('Generic.Files.LineLength'));
+
         Assert::assertNull(MessageCode::sniff('Generic.Files'));
+
         Assert::assertNull(MessageCode::sniff('Generic'));
+
         Assert::assertNull(MessageCode::sniff(2024));
     }
 }

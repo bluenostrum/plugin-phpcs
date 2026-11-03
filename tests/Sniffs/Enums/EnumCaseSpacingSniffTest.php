@@ -91,6 +91,7 @@ final class EnumCaseSpacingSniffTest extends TestCase
         $path = self::FIXTURE_DIR . $fixture;
 
         $localFile = new LocalFile($path, $ruleset, $config);
+
         $localFile->process();
 
         return $localFile;
@@ -109,6 +110,7 @@ final class EnumCaseSpacingSniffTest extends TestCase
         Assert::assertSame([$unfixable, $unfixable, $unfixable], $errors);
 
         $localFile = $this->processFixture('WithComment.inc');
+
         $localFile->fixer->fixFile();
 
         Assert::assertSame(file_get_contents(self::FIXTURE_DIR . 'WithComment.inc'), $localFile->fixer->getContents());
@@ -129,17 +131,21 @@ final class EnumCaseSpacingSniffTest extends TestCase
         $fixer = $localFile->fixer;
 
         $firstCase = $localFile->findNext(T_ENUM_CASE, 0);
+
         Assert::assertIsInt($firstCase);
 
         $secondCase = $localFile->findNext(T_ENUM_CASE, $firstCase + 1);
+
         Assert::assertIsInt($secondCase);
 
         $fixer->enabled = true;
+
         $fixer->replaceToken($secondCase - 1, 'X');
 
         new ReflectionProperty(File::class, 'activeListener')->setValue($localFile, EnumCaseSpacingSniff::class);
 
         $enum = $localFile->findNext(T_ENUM, 0);
+
         Assert::assertIsInt($enum);
 
         new EnumCaseSpacingSniff()->process($localFile, $enum);

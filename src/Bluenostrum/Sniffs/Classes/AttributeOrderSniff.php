@@ -68,6 +68,7 @@ final class AttributeOrderSniff implements Sniff
         $attributes = $this->collectIntraGroupAttributes($phpcsFile, $tokens, $opener, $closer);
 
         $expected = $this->sortByName($attributes);
+
         $mismatch = $this->findFirstMismatch($attributes, $expected);
 
         if ($mismatch === null) {
@@ -109,6 +110,7 @@ final class AttributeOrderSniff implements Sniff
             $closer = $tokens->pointer($ptr, 'attribute_closer');
 
             $namePtr = $phpcsFile->findNext(self::NAME_TOKENS, $ptr, $closer);
+
             assert($namePtr !== false);
 
             $groups[] = [
@@ -137,7 +139,8 @@ final class AttributeOrderSniff implements Sniff
 
         while (($ptr = $phpcsFile->findNext(self::NAME_TOKENS, $ptr, $closer)) !== false) {
             $start = $ptr;
-            $name  = $tokens->content($ptr);
+
+            $name = $tokens->content($ptr);
 
             $ptr = $this->findAttributeBoundary($tokens, $ptr, $closer);
 
@@ -300,6 +303,7 @@ final class AttributeOrderSniff implements Sniff
         $groups = $this->collectConsecutiveGroups($phpcsFile, $tokens, $stackPtr);
 
         $expected = $this->sortByName($groups);
+
         $mismatch = $this->findFirstMismatch($groups, $expected);
 
         if ($mismatch === null) {

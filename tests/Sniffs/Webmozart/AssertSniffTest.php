@@ -105,6 +105,7 @@ final class AssertSniffTest extends TestCase
         $path = self::FIXTURE_DIR . $fixture;
 
         $localFile = new LocalFile($path, $ruleset, $config);
+
         $localFile->process();
 
         return $localFile;
@@ -122,6 +123,7 @@ final class AssertSniffTest extends TestCase
         $errors = $this->getErrorsForFixture('WrongBoth.inc');
 
         Assert::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
+
         Assert::assertContains(self::SNIFF_CODE . '.NoBlankLineAfter', $errors);
     }
 
@@ -226,6 +228,7 @@ final class AssertSniffTest extends TestCase
         $localFile = $this->processFixture('WrongBoth.inc');
 
         Assert::assertSame(0, $localFile->fixer->getFixCount());
+
         Assert::assertSame(file_get_contents(self::FIXTURE_DIR . 'WrongBoth.inc'), $localFile->fixer->getContents());
     }
 

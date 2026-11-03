@@ -9,6 +9,14 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+### Added
+
+- `Bluenostrum.Formatting.StatementSpacing` requires, and fixes, a blank line after a statement that assigns to a variable or calls a method, before the next statement: `$object->methodCall();`, a blank line, then `$object->anotherMethodCall();`. Methods chained in one statement are one statement, and instance, nullsafe and static calls all count; function calls do not. With no two assignments adjacent, `Generic.Formatting.MultipleStatementAlignment` has nothing to align, so each assignment operator keeps a single space. A comment on the statement's line stays with it, the last statement of a block needs no blank line before `}`, and statements in a control structure's condition and property and constant declarations are left alone.
+
+### Removed
+
+- `Bluenostrum.Formatting.AssignmentAlignment`, which 1.13.0 added, gives way to `Bluenostrum.Formatting.StatementSpacing`, and `Generic.Formatting.MultipleStatementAlignment` runs with Doctrine's settings again, without `maxPadding` 2. `phpcbf` adds the blank lines the new sniff requires, on top of those 1.13.0 added.
+
 ## [1.13.0] - 2026-11-03
 
 ### Added

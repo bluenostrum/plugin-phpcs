@@ -50,7 +50,9 @@ final readonly class ConfigurationReference
         $config = new ReflectionClass(Config::class)->newInstanceWithoutConstructor();
 
         $config->dieOnUnknownArg = false;
+
         $config->restoreDefaults();
+
         $config->setCommandLineValues(['--' . self::BUILT_HERE, '--standard=' . implode(',', $standards)]);
 
         return new self(new Ruleset($config), $config);

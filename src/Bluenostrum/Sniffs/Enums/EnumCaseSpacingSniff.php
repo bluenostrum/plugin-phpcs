@@ -39,6 +39,7 @@ final class EnumCaseSpacingSniff implements Sniff
     private function checkGap(File $phpcsFile, TokenStack $tokens, int $prevSemicolon, array $case): void
     {
         $blockStart = $case['blockStart'];
+
         $blankLines = $tokens->line($blockStart) - $tokens->line($prevSemicolon) - 1;
 
         if ($blankLines === 1) {
@@ -130,7 +131,9 @@ final class EnumCaseSpacingSniff implements Sniff
         $indent = $this->getLineIndent($tokens, $blockStart);
 
         $fixer = $phpcsFile->fixer;
+
         $fixer->beginChangeset();
+
         $fixer->replaceToken($regionStart, $eol . $eol . $indent);
 
         for ($i = $regionStart + 1; $i <= $regionEnd; ++$i) {
@@ -142,7 +145,8 @@ final class EnumCaseSpacingSniff implements Sniff
 
     private function getLineIndent(TokenStack $tokens, int $stackPtr): string
     {
-        $line  = $tokens->line($stackPtr);
+        $line = $tokens->line($stackPtr);
+
         $first = $stackPtr;
 
         while ($first > 0 && $tokens->line($first - 1) === $line) {
@@ -171,6 +175,7 @@ final class EnumCaseSpacingSniff implements Sniff
     public function process(File $phpcsFile, int $stackPtr): void
     {
         $tokens = TokenStack::fromFile($phpcsFile);
+
         $opener = $tokens->findPointer($stackPtr, 'scope_opener');
 
         if ($opener === null) {

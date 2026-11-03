@@ -98,7 +98,8 @@ final class AttributeOrderSniffTest extends TestCase
 
         /** @var array<int, array<int, list<array{message: string, source: string}>>> $allErrors */
         $allErrors = $localFile->getErrors();
-        $messages  = [];
+
+        $messages = [];
 
         foreach ($allErrors as $allError) {
             foreach ($allError as $columnErrors) {
@@ -132,6 +133,7 @@ final class AttributeOrderSniffTest extends TestCase
         $ruleset = new Ruleset($config);
 
         $localFile = new LocalFile($path, $ruleset, $config);
+
         $localFile->process();
 
         return $localFile;
@@ -194,6 +196,7 @@ final class AttributeOrderSniffTest extends TestCase
         $localFile->fixer->fixFile();
 
         $tempPath = tempnam(sys_get_temp_dir(), 'plugin-phpcs-');
+
         Assert::assertNotFalse($tempPath);
 
         try {
@@ -202,6 +205,7 @@ final class AttributeOrderSniffTest extends TestCase
             $secondPass = $this->processPath($tempPath);
 
             Assert::assertSame(0, $secondPass->getErrorCount());
+
             Assert::assertSame(0, $secondPass->getFixableCount());
         } finally {
             unlink($tempPath);
@@ -223,10 +227,13 @@ final class AttributeOrderSniffTest extends TestCase
             RequireMultiLineArgumentsSniff::class => new RequireMultiLineArgumentsSniff(),
             AttributeOrderSniff::class            => new AttributeOrderSniff(),
         ];
+
         $ruleset->populateTokenListeners();
 
         $localFile = new LocalFile(self::FIXTURE_DIR . $fixture, $ruleset, $config);
+
         $localFile->process();
+
         $localFile->fixer->fixFile();
 
         Assert::assertSame(

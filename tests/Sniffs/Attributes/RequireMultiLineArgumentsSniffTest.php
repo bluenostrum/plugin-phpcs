@@ -86,6 +86,7 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
         $path = self::FIXTURE_DIR . $fixture;
 
         $localFile = new LocalFile($path, $ruleset, $config);
+
         $localFile->process();
 
         return $localFile;
@@ -105,12 +106,15 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
         $fixer = $localFile->fixer;
 
         $attribute = $localFile->findNext(T_ATTRIBUTE, 0);
+
         Assert::assertIsInt($attribute);
 
         $closer = $localFile->findNext(T_CLOSE_PARENTHESIS, $attribute);
+
         Assert::assertIsInt($closer);
 
         $fixer->enabled = true;
+
         $fixer->replaceToken($closer, ' )');
 
         new ReflectionProperty(File::class, 'activeListener')
@@ -155,6 +159,7 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
         $errors = $this->getErrorsForFixture('IntraGroup.inc');
 
         Assert::assertCount(1, $errors);
+
         Assert::assertSame(self::SNIFF_CODE . '.MultiLineRequired', $errors[0]['source']);
     }
 
@@ -164,10 +169,12 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
         $errors = $this->getErrorsForFixture('MultipleInGroup.inc');
 
         Assert::assertCount(2, $errors);
+
         Assert::assertSame(
             'Attribute Assert\\Length has 2 arguments and must be written with one argument per line.',
             $errors[0]['message'],
         );
+
         Assert::assertSame(
             'Attribute Assert\\Range has 2 arguments and must be written with one argument per line.',
             $errors[1]['message'],
@@ -180,6 +187,7 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
         $errors = $this->getErrorsForFixture('NestedCall.inc');
 
         Assert::assertCount(1, $errors);
+
         Assert::assertSame(
             'Attribute Assert\\Callback has 2 arguments and must be written with one argument per line.',
             $errors[0]['message'],
@@ -235,9 +243,11 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
         $errors = $this->getErrorsForFixture('WithComment.inc');
 
         Assert::assertCount(1, $errors);
+
         Assert::assertFalse($errors[0]['fixable']);
 
         $localFile = $this->processFixture('WithComment.inc');
+
         $localFile->fixer->fixFile();
 
         Assert::assertSame(file_get_contents(self::FIXTURE_DIR . 'WithComment.inc'), $localFile->fixer->getContents());

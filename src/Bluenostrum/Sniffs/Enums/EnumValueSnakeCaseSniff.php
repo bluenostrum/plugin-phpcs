@@ -76,6 +76,7 @@ final class EnumValueSnakeCaseSniff implements Sniff
     public function process(File $phpcsFile, int $stackPtr): void
     {
         $tokens = TokenStack::fromFile($phpcsFile);
+
         $opener = $tokens->findPointer($stackPtr, 'scope_opener');
 
         if ($opener === null) {

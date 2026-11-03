@@ -181,7 +181,8 @@ final readonly class CoverageAudit
             }
 
             $relative = ConfigurationAudit::relative($path, $root);
-            $checked  = self::files($path, $basedir, $this->configured);
+
+            $checked = self::files($path, $basedir, $this->configured);
 
             if ($checked === []) {
                 $messages[] = sprintf(

@@ -118,7 +118,8 @@ final class AssertSniff implements Sniff
         }
 
         $indent = $this->getLineIndent($tokens, $classStart);
-        $inner  = $indent . self::INDENT_STEP;
+
+        $inner = $indent . self::INDENT_STEP;
 
         $eol = $phpcsFile->eolChar;
 
@@ -131,7 +132,9 @@ final class AssertSniff implements Sniff
         $newContent .= $eol . $indent . ')';
 
         $fixer = $phpcsFile->fixer;
+
         $fixer->beginChangeset();
+
         $fixer->replaceToken($parenOpen, $newContent);
 
         for ($i = $parenOpen + 1; $i <= $parenClose; ++$i) {
@@ -212,7 +215,8 @@ final class AssertSniff implements Sniff
 
     private function getLineIndent(TokenStack $tokens, int $stackPtr): string
     {
-        $line  = $tokens->line($stackPtr);
+        $line = $tokens->line($stackPtr);
+
         $first = $stackPtr;
 
         while ($first > 0 && $tokens->line($first - 1) === $line) {
@@ -232,8 +236,10 @@ final class AssertSniff implements Sniff
      */
     private function importedAssertAlias(TokenStack $tokens, int $usePtr, int $semicolon): string|null
     {
-        $name  = null;
+        $name = null;
+
         $alias = null;
+
         $sawAs = false;
 
         for ($ptr = $usePtr; $ptr !== $semicolon; ++$ptr) {
@@ -290,6 +296,7 @@ final class AssertSniff implements Sniff
 
         // A trailing comma must follow the last argument.
         $afterLast = $phpcsFile->findNext(T_WHITESPACE, $previousEnd + 1, null, true);
+
         assert(is_int($afterLast));
 
         return $tokens->code($afterLast) === T_COMMA;
@@ -357,6 +364,7 @@ final class AssertSniff implements Sniff
         }
 
         $classStart = $classPtr;
+
         $calledName = $tokens->content($classPtr);
 
         if (! $this->isWebmozartAssert($phpcsFile, $tokens, $calledName)) {
@@ -387,6 +395,7 @@ final class AssertSniff implements Sniff
         }
 
         $this->checkMultiLine($phpcsFile, $tokens, $classStart, $parenOpen, $parenClose);
+
         $this->checkBlankLineAfter($phpcsFile, $tokens, $parenClose);
     }
 

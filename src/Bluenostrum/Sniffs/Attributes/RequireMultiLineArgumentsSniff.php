@@ -120,6 +120,7 @@ final class RequireMultiLineArgumentsSniff implements Sniff
         $start = null;
 
         $end = $opener;
+
         $ptr = $opener + 1;
 
         while ($ptr < $closer) {
@@ -146,6 +147,7 @@ final class RequireMultiLineArgumentsSniff implements Sniff
             $start ??= $ptr;
 
             $end = $this->skipNested($tokens, $ptr);
+
             $ptr = $end + 1;
         }
 
@@ -248,7 +250,8 @@ final class RequireMultiLineArgumentsSniff implements Sniff
      */
     private function getLineIndent(TokenStack $tokens, int $ptr): int
     {
-        $line  = $tokens->line($ptr);
+        $line = $tokens->line($ptr);
+
         $first = $ptr;
 
         while ($first > 0 && $tokens->line($first - 1) === $line) {

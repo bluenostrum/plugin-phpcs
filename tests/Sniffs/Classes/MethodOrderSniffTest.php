@@ -48,7 +48,8 @@ final class MethodOrderSniffTest extends TestCase
 
         /** @var array<int, array<int, list<array{message: string, source: string}>>> $allErrors */
         $allErrors = $localFile->getErrors();
-        $messages  = [];
+
+        $messages = [];
 
         foreach ($allErrors as $allError) {
             foreach ($allError as $columnErrors) {
@@ -79,6 +80,7 @@ final class MethodOrderSniffTest extends TestCase
         $path = self::FIXTURE_DIR . $fixture;
 
         $localFile = new LocalFile($path, $ruleset, $config);
+
         $localFile->process();
 
         return $localFile;
@@ -142,9 +144,11 @@ final class MethodOrderSniffTest extends TestCase
         ]);
 
         $fixture = (string) file_get_contents(self::FIXTURE_DIR . 'WrongAlphabeticalOrder.inc');
+
         $content = str_replace("\n", "\r\n", $fixture);
 
         $dummyFile = new DummyFile($content, new Ruleset($config), $config);
+
         $dummyFile->process();
 
         $dummyFile->fixer->fixFile();

@@ -55,6 +55,7 @@ final class TokenStackTest extends TestCase
         $tokens = new TokenStack([$token]);
 
         $this->expectException(UnexpectedValueException::class);
+
         $this->expectExceptionMessageIs($message);
 
         $tokens->code(0);
@@ -84,6 +85,7 @@ final class TokenStackTest extends TestCase
         $tokens = new TokenStack([$token]);
 
         $this->expectException(UnexpectedValueException::class);
+
         $this->expectExceptionMessageIs('Token 0 has no valid "column" field.');
 
         $tokens->column(0);
@@ -101,6 +103,7 @@ final class TokenStackTest extends TestCase
         ]);
 
         Assert::assertSame('$a b', $tokens->contentBetween(1, 3));
+
         Assert::assertSame('b', $tokens->contentBetween(3, 3));
     }
 
@@ -120,6 +123,7 @@ final class TokenStackTest extends TestCase
         $tokens = new TokenStack([$token]);
 
         $this->expectException(UnexpectedValueException::class);
+
         $this->expectExceptionMessageIs($message);
 
         $tokens->content(0);
@@ -139,8 +143,11 @@ final class TokenStackTest extends TestCase
         $tokens = new TokenStack([['code' => T_STRING], 'not a token']);
 
         Assert::assertTrue($tokens->exists(0));
+
         Assert::assertFalse($tokens->exists(1));
+
         Assert::assertFalse($tokens->exists(2));
+
         Assert::assertFalse($tokens->exists(-1));
     }
 
@@ -150,6 +157,7 @@ final class TokenStackTest extends TestCase
         $tokens = new TokenStack([['code' => T_STRING, 'scope_opener' => '4']]);
 
         Assert::assertNull($tokens->findPointer(0, 'scope_closer'));
+
         Assert::assertNull($tokens->findPointer(0, 'scope_opener'));
     }
 
@@ -170,12 +178,15 @@ final class TokenStackTest extends TestCase
         ]);
 
         $file = new DummyFile("<?php\nfoo();\n", new Ruleset($config), $config);
+
         $file->parse();
 
         $tokens = TokenStack::fromFile($file);
 
         Assert::assertSame(T_STRING, $tokens->code(2));
+
         Assert::assertSame('foo', $tokens->content(2));
+
         Assert::assertSame(2, $tokens->line(2));
     }
 
@@ -185,7 +196,9 @@ final class TokenStackTest extends TestCase
         $tokens = new TokenStack([['code' => T_STRING, 'line' => 3, 'column' => 5, 'level' => 1]]);
 
         Assert::assertSame(3, $tokens->line(0));
+
         Assert::assertSame(5, $tokens->column(0));
+
         Assert::assertSame(1, $tokens->level(0));
     }
 
@@ -197,6 +210,7 @@ final class TokenStackTest extends TestCase
         $tokens = new TokenStack([$token]);
 
         $this->expectException(UnexpectedValueException::class);
+
         $this->expectExceptionMessageIs('Token 0 has no valid "level" field.');
 
         $tokens->level(0);
@@ -210,6 +224,7 @@ final class TokenStackTest extends TestCase
         $tokens = new TokenStack([$token]);
 
         $this->expectException(UnexpectedValueException::class);
+
         $this->expectExceptionMessageIs('Token 0 has no valid "line" field.');
 
         $tokens->line(0);
@@ -221,6 +236,7 @@ final class TokenStackTest extends TestCase
         $tokens = new TokenStack([['code' => T_STRING]]);
 
         $this->expectException(UnexpectedValueException::class);
+
         $this->expectExceptionMessageIs('Token 0 has no valid "scope_closer" field.');
 
         $tokens->pointer(0, 'scope_closer');
@@ -240,6 +256,7 @@ final class TokenStackTest extends TestCase
         $tokens = new TokenStack([['code' => T_STRING]]);
 
         $this->expectException(OutOfBoundsException::class);
+
         $this->expectExceptionMessageIs('There is no token at position 1.');
 
         $tokens->code(1);
@@ -251,6 +268,7 @@ final class TokenStackTest extends TestCase
         $tokens = new TokenStack(['not a token']);
 
         $this->expectException(OutOfBoundsException::class);
+
         $this->expectExceptionMessageIs('There is no token at position 0.');
 
         $tokens->content(0);

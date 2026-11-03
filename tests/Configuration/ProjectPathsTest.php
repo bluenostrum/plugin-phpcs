@@ -33,6 +33,7 @@ final class ProjectPathsTest extends TestCase
         $project = new TemporaryProject();
 
         $elsewhere = new TemporaryProject();
+
         $elsewhere->write('shared/A.php');
 
         $project->composer(['autoload' => ['psr-4' => ['Shared\\' => $elsewhere->root . '/shared/']]]);
@@ -44,7 +45,9 @@ final class ProjectPathsTest extends TestCase
     public function testCollapsesDotSegments(): void
     {
         $project = new TemporaryProject();
+
         $project->composer(['autoload' => ['psr-4' => ['Acme\\' => ['src/../lib/', './lib//./']]]]);
+
         $project->write('lib/A.php');
 
         Assert::assertSame([$project->root . '/lib'], ProjectPaths::existing($project->root));
@@ -54,6 +57,7 @@ final class ProjectPathsTest extends TestCase
     public function testDerivesEveryExistingEntryOnce(): void
     {
         $project = new TemporaryProject();
+
         $project->composer([
             'autoload' => [
                 'psr-4' => ['Acme\\' => 'src/', 'Acme\\Lib\\' => ['./lib', 'src']],
@@ -102,6 +106,7 @@ final class ProjectPathsTest extends TestCase
     public function testIgnoresEntriesOfAnUnexpectedShape(): void
     {
         $project = new TemporaryProject();
+
         $project->composer([
             'autoload' => [
                 'psr-4' => ['Acme\\' => ['dir' => 'src/', 'bad' => 42]],
@@ -110,7 +115,9 @@ final class ProjectPathsTest extends TestCase
             ],
             'autoload-dev' => 'not-a-section',
         ]);
+
         $project->write('src/A.php');
+
         $project->write('lib/B.php');
 
         Assert::assertSame([$project->root . '/src', $project->root . '/lib'], ProjectPaths::existing($project->root));
@@ -120,7 +127,9 @@ final class ProjectPathsTest extends TestCase
     public function testKeepsAnEntryLeavingTheRootSideways(): void
     {
         $workspace = new TemporaryProject();
+
         $workspace->write('app/composer.json', '{"autoload": {"psr-4": {"Shared\\\\": "../shared/"}}}');
+
         $workspace->write('shared/A.php');
 
         Assert::assertSame([$workspace->root . '/app/../shared'], ProjectPaths::existing($workspace->root . '/app'));
@@ -130,6 +139,7 @@ final class ProjectPathsTest extends TestCase
     public function testLeavesTheVendorDirectoryOut(): void
     {
         $project = new TemporaryProject();
+
         $project->composer([
             'autoload' => [
                 'psr-4' => ['Acme\\' => 'src/', 'Acme\\Vendored\\' => 'vendor-patches/'],
@@ -137,9 +147,13 @@ final class ProjectPathsTest extends TestCase
             ],
             'autoload-dev' => ['files' => ['vendor/acme/tool/autoload.php', 'libraries/acme/tool/bootstrap.php']],
         ]);
+
         $project->write('src/A.php');
+
         $project->write('vendor-patches/B.php');
+
         $project->write('vendor/acme/tool/autoload.php');
+
         $project->write('libraries/acme/tool/bootstrap.php');
 
         Assert::assertSame(
@@ -167,6 +181,7 @@ final class ProjectPathsTest extends TestCase
     public function testListsNoPathWhenNoneExists(): void
     {
         $project = new TemporaryProject();
+
         $project->composer(['autoload' => ['psr-4' => ['Acme\\' => 'src/']]]);
 
         Assert::assertSame([], ProjectPaths::existing($project->root));
@@ -177,9 +192,11 @@ final class ProjectPathsTest extends TestCase
     public function testRefusesAnEntryReachingTheRoot(string $entry): void
     {
         $project = new TemporaryProject();
+
         $project->composer(['autoload' => ['classmap' => [$entry]]]);
 
         $this->expectException(RuntimeException::class);
+
         $this->expectExceptionMessageIsOrContains(sprintf(
             '%s/composer.json maps "%s", the project root or a directory above it, which would make '
             . 'PHP_CodeSniffer check vendor/; map the directories that hold the code.',
@@ -194,16 +211,19 @@ final class ProjectPathsTest extends TestCase
     public function testRefusesInvalidJson(): void
     {
         $project = new TemporaryProject();
+
         $project->write('composer.json', '{');
 
         try {
             ProjectPaths::existing($project->root);
+
             Assert::fail('No exception was thrown.');
         } catch (RuntimeException $runtimeException) {
             Assert::assertSame(
                 sprintf('%s/composer.json is not valid JSON.', $project->root),
                 $runtimeException->getMessage(),
             );
+
             Assert::assertInstanceOf(JsonException::class, $runtimeException->getPrevious());
         }
     }
@@ -212,9 +232,11 @@ final class ProjectPathsTest extends TestCase
     public function testRefusesNonObjectJson(): void
     {
         $project = new TemporaryProject();
+
         $project->write('composer.json', '"text"');
 
         $this->expectException(RuntimeException::class);
+
         $this->expectExceptionMessageIsOrContains(sprintf('%s/composer.json is not a JSON object.', $project->root));
 
         ProjectPaths::existing($project->root);
@@ -226,6 +248,7 @@ final class ProjectPathsTest extends TestCase
         $project = new TemporaryProject();
 
         $this->expectException(RuntimeException::class);
+
         $this->expectExceptionMessageIsOrContains(
             sprintf('No readable composer.json in %s to read the paths from.', $project->root),
         );
