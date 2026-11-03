@@ -92,6 +92,7 @@ them in the scripts and pipelines. Leaving the guard out of the run, with `<excl
 | `SlevomatCodingStandard.Strings.DisallowVariableParsing` | No string interpolation in any syntax; use `sprintf()` |
 | `SlevomatCodingStandard.PHP.ForbiddenClasses` | `DateTime` forbidden in favour of `DateTimeImmutable` |
 | `SlevomatCodingStandard.TypeHints.DNFTypeHintFormat`, `Generic.WhiteSpace.LanguageConstructSpacing` | Enabled |
+| `Generic.Formatting.MultipleStatementAlignment` | `maxPadding` 2: consecutive assignments align with 2 spaces at most, and one that would need more starts a new group, after the blank line `Bluenostrum.Formatting.AssignmentAlignment` requires |
 | `Generic.Files.LineEndings` | `\n` |
 | `Generic.Files.LineLength` | Not applied under `resources/migrations/`, whose `addSql()` calls hold the DDL `migrations:diff` emits |
 | `Generic.Metrics.CyclomaticComplexity`, `SlevomatCodingStandard.Complexity.Cognitive` | 12 |
@@ -114,4 +115,5 @@ are excluded.
 | `Bluenostrum.Enums.EnumCaseSpacing` | Exactly one blank line between consecutive cases, before a case's docblock or attributes | Yes, when the gap is whitespace only |
 | `Bluenostrum.Enums.EnumCaseUppercase` | Every case named in `UPPER_CASE` | No: renaming a case would break its references |
 | `Bluenostrum.Enums.EnumValueSnakeCase` | Every value of a string-backed enum in `snake_case` | No: rewriting a value would change the data persisted for it |
+| `Bluenostrum.Formatting.AssignmentAlignment` | A blank line before an assignment that the consecutive assignments above it could align only with more than 2 spaces before its operator: `$root      = …` under `$directory = …` becomes `$root = …` after a blank line. The run splits from its top, as `Generic.Formatting.MultipleStatementAlignment` splits it | Yes; the alignment sniff then gives the new group its single space |
 | `Bluenostrum.Webmozart.Assert` | Every `Webmozart\Assert\Assert` call written one argument per line with a trailing comma, and followed by a blank line unless it closes its block | Yes |

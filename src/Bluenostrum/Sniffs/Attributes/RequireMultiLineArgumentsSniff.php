@@ -116,9 +116,11 @@ final class RequireMultiLineArgumentsSniff implements Sniff
     private function collectArguments(TokenStack $tokens, int $opener, int $closer): array
     {
         $arguments = [];
-        $start     = null;
-        $end       = $opener;
-        $ptr       = $opener + 1;
+
+        $start = null;
+
+        $end = $opener;
+        $ptr = $opener + 1;
 
         while ($ptr < $closer) {
             $code = $tokens->code($ptr);
@@ -126,7 +128,8 @@ final class RequireMultiLineArgumentsSniff implements Sniff
             if ($code === T_COMMA) {
                 if ($start !== null) {
                     $arguments[] = ['start' => $start, 'end' => $end];
-                    $start       = null;
+
+                    $start = null;
                 }
 
                 ++$ptr;
@@ -141,8 +144,9 @@ final class RequireMultiLineArgumentsSniff implements Sniff
             }
 
             $start ??= $ptr;
-            $end     = $this->skipNested($tokens, $ptr);
-            $ptr     = $end + 1;
+
+            $end = $this->skipNested($tokens, $ptr);
+            $ptr = $end + 1;
         }
 
         if ($start !== null) {
@@ -160,7 +164,8 @@ final class RequireMultiLineArgumentsSniff implements Sniff
     private function collectAttributes(TokenStack $tokens, int $groupOpener, int $groupCloser): array
     {
         $attributes = [];
-        $ptr        = $groupOpener + 1;
+
+        $ptr = $groupOpener + 1;
 
         while ($ptr !== $groupCloser) {
             if (! $this->isNameToken($tokens, $ptr)) {
@@ -170,7 +175,8 @@ final class RequireMultiLineArgumentsSniff implements Sniff
             }
 
             $nameStart = $ptr;
-            $name      = $tokens->content($ptr);
+
+            $name = $tokens->content($ptr);
 
             ++$ptr;
 
@@ -208,13 +214,15 @@ final class RequireMultiLineArgumentsSniff implements Sniff
      */
     private function fixArguments(File $phpcsFile, TokenStack $tokens, array $attribute, array $arguments): void
     {
-        $baseIndent     = $this->getLineIndent($tokens, $attribute['nameStart']);
+        $baseIndent = $this->getLineIndent($tokens, $attribute['nameStart']);
+
         $argumentIndent = $baseIndent + self::INDENT_SIZE;
 
         $content = "(\n";
 
         foreach ($arguments as $argument) {
-            $raw   = $tokens->contentBetween($argument['start'], $argument['end']);
+            $raw = $tokens->contentBetween($argument['start'], $argument['end']);
+
             $delta = $argumentIndent - $this->getLineIndent($tokens, $argument['start']);
 
             $content .= str_repeat(' ', $argumentIndent) . $this->reindent($raw, $delta) . ",\n";
@@ -282,7 +290,8 @@ final class RequireMultiLineArgumentsSniff implements Sniff
     #[Override]
     public function process(File $phpcsFile, int $stackPtr): void
     {
-        $tokens      = TokenStack::fromFile($phpcsFile);
+        $tokens = TokenStack::fromFile($phpcsFile);
+
         $groupCloser = $tokens->pointer($stackPtr, 'attribute_closer');
 
         foreach ($this->collectAttributes($tokens, $stackPtr, $groupCloser) as $attribute) {
@@ -309,7 +318,8 @@ final class RequireMultiLineArgumentsSniff implements Sniff
                 continue;
             }
 
-            $leading       = strlen($line) - strlen(ltrim($line, ' '));
+            $leading = strlen($line) - strlen(ltrim($line, ' '));
+
             $lines[$index] = str_repeat(' ', max(0, $leading + $delta)) . substr($line, $leading);
         }
 

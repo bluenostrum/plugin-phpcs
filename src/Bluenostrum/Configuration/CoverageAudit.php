@@ -64,7 +64,8 @@ final readonly class CoverageAudit
      */
     private function codes(): array
     {
-        $codes    = [];
+        $codes = [];
+
         $patterns = [
             ...array_keys($this->configured->ruleset->ignorePatterns),
             ...array_keys($this->configured->ruleset->includePatterns),
@@ -104,7 +105,8 @@ final readonly class CoverageAudit
                 RecursiveDirectoryIterator::SKIP_DOTS | FilesystemIterator::FOLLOW_SYMLINKS,
             )
             : new RecursiveArrayIterator([$path => $path]);
-        $filter   = new Filter($iterator, $basedir, $configuration->config, $configuration->ruleset);
+
+        $filter = new Filter($iterator, $basedir, $configuration->config, $configuration->ruleset);
 
         return array_map(
             static fn (mixed $file): string => $file instanceof SplFileInfo ? $file->getPathname() : $path,
@@ -166,11 +168,13 @@ final readonly class CoverageAudit
     public function messages(array $paths, string $root): array
     {
         $messages = [];
-        $codes    = $this->codes();
+
+        $codes = $this->codes();
 
         foreach ($paths as $path) {
             $basedir = self::checkedFrom($this->configured->config, $path) ?? $path;
-            $files   = self::files($path, $basedir, $this->reference);
+
+            $files = self::files($path, $basedir, $this->reference);
 
             if ($files === []) {
                 continue;

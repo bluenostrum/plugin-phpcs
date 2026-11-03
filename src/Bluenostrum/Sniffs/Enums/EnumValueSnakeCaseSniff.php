@@ -36,7 +36,8 @@ final class EnumValueSnakeCaseSniff implements Sniff
      */
     private function checkValue(File $phpcsFile, TokenStack $tokens, int $casePtr): void
     {
-        $end      = $phpcsFile->findEndOfStatement($casePtr);
+        $end = $phpcsFile->findEndOfStatement($casePtr);
+
         $equalPtr = $phpcsFile->findNext(T_EQUAL, $casePtr, $end);
 
         if ($equalPtr === false) {

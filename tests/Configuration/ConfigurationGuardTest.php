@@ -396,7 +396,8 @@ final class ConfigurationGuardTest extends TestCase
     public function testNamesAPathOutsideTheRootInFull(): void
     {
         $workspace = new TemporaryProject();
-        $shared    = $workspace->root . '/app-shared';
+
+        $shared = $workspace->root . '/app-shared';
         $workspace->write(
             'app/composer.json',
             sprintf('{"autoload": {"psr-4": {"Acme\\\\": ["src/", "%s"]}}}', $shared),

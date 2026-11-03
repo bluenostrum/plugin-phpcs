@@ -48,7 +48,8 @@ final class AssertSniffTest extends TestCase
 
         /** @var array<int, array<int, list<array{message: string, source: string}>>> $allErrors */
         $allErrors = $localFile->getErrors();
-        $lines     = [];
+
+        $lines = [];
 
         foreach ($allErrors as $line => $allError) {
             foreach ($allError as $columnErrors) {
@@ -72,7 +73,8 @@ final class AssertSniffTest extends TestCase
 
         /** @var array<int, array<int, list<array{message: string, source: string}>>> $allErrors */
         $allErrors = $localFile->getErrors();
-        $sources   = [];
+
+        $sources = [];
 
         foreach ($allErrors as $allError) {
             foreach ($allError as $columnErrors) {
@@ -100,7 +102,8 @@ final class AssertSniffTest extends TestCase
 
         $ruleset = new Ruleset($config);
 
-        $path      = self::FIXTURE_DIR . $fixture;
+        $path = self::FIXTURE_DIR . $fixture;
+
         $localFile = new LocalFile($path, $ruleset, $config);
         $localFile->process();
 
@@ -154,9 +157,11 @@ final class AssertSniffTest extends TestCase
 
         $localFile->fixer->fixFile();
 
-        $result       = $localFile->fixer->getContents();
+        $result = $localFile->fixer->getContents();
+
         $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
-        $expected     = file_get_contents($expectedPath);
+
+        $expected = file_get_contents($expectedPath);
 
         Assert::assertSame($expected, $result);
     }

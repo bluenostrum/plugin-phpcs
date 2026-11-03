@@ -66,8 +66,9 @@ final class AttributeOrderSniff implements Sniff
         $closer = $tokens->pointer($opener, 'attribute_closer');
 
         $attributes = $this->collectIntraGroupAttributes($phpcsFile, $tokens, $opener, $closer);
-        $expected   = $this->sortByName($attributes);
-        $mismatch   = $this->findFirstMismatch($attributes, $expected);
+
+        $expected = $this->sortByName($attributes);
+        $mismatch = $this->findFirstMismatch($attributes, $expected);
 
         if ($mismatch === null) {
             return;
@@ -101,7 +102,8 @@ final class AttributeOrderSniff implements Sniff
     private function collectConsecutiveGroups(File $phpcsFile, TokenStack $tokens, int $firstOpener): array
     {
         $groups = [];
-        $ptr    = $firstOpener;
+
+        $ptr = $firstOpener;
 
         do {
             $closer = $tokens->pointer($ptr, 'attribute_closer');
@@ -130,7 +132,8 @@ final class AttributeOrderSniff implements Sniff
     private function collectIntraGroupAttributes(File $phpcsFile, TokenStack $tokens, int $opener, int $closer): array
     {
         $attributes = [];
-        $ptr        = $opener;
+
+        $ptr = $opener;
 
         while (($ptr = $phpcsFile->findNext(self::NAME_TOKENS, $ptr, $closer)) !== false) {
             $start = $ptr;
@@ -223,7 +226,8 @@ final class AttributeOrderSniff implements Sniff
         $fixer = $phpcsFile->fixer;
 
         $regionStart = $actual[0]['start'];
-        $regionEnd   = max(array_column($actual, 'end'));
+
+        $regionEnd = max(array_column($actual, 'end'));
 
         // Capture the whitespace between first two groups as the separator.
         $separator = $tokens->contentBetween($actual[0]['end'] + 1, $actual[1]['start'] - 1);
@@ -293,7 +297,8 @@ final class AttributeOrderSniff implements Sniff
             return;
         }
 
-        $groups   = $this->collectConsecutiveGroups($phpcsFile, $tokens, $stackPtr);
+        $groups = $this->collectConsecutiveGroups($phpcsFile, $tokens, $stackPtr);
+
         $expected = $this->sortByName($groups);
         $mismatch = $this->findFirstMismatch($groups, $expected);
 

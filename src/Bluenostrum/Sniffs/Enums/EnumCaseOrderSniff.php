@@ -143,7 +143,8 @@ final class EnumCaseOrderSniff implements Sniff
         assert($actual !== []);
 
         $regionStart = $actual[0]['contentStart'];
-        $regionEnd   = max(array_column($actual, 'blockEnd'));
+
+        $regionEnd = max(array_column($actual, 'blockEnd'));
 
         $blocks = [];
 
@@ -151,7 +152,8 @@ final class EnumCaseOrderSniff implements Sniff
             $blocks[] = $tokens->contentBetween($case['contentStart'], $case['blockEnd']);
         }
 
-        $eol        = $phpcsFile->eolChar;
+        $eol = $phpcsFile->eolChar;
+
         $newContent = implode($eol . $eol, $blocks);
 
         $fixer->beginChangeset();
@@ -189,7 +191,8 @@ final class EnumCaseOrderSniff implements Sniff
 
         $closer = $tokens->pointer($stackPtr, 'scope_closer');
 
-        $cases   = [];
+        $cases = [];
+
         $casePtr = $opener;
 
         while (($casePtr = $phpcsFile->findNext(T_ENUM_CASE, $casePtr + 1, $closer)) !== false) {
@@ -247,7 +250,8 @@ final class EnumCaseOrderSniff implements Sniff
         $check = $this->previousNonWhitespace($tokens, $ptr);
 
         while ($tokens->code($check) === T_ATTRIBUTE_END) {
-            $ptr   = $tokens->pointer($check, 'attribute_opener');
+            $ptr = $tokens->pointer($check, 'attribute_opener');
+
             $check = $this->previousNonWhitespace($tokens, $ptr);
         }
 

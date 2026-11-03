@@ -45,7 +45,8 @@ final class EnumCaseOrderSniffTest extends TestCase
 
         /** @var array<int, array<int, list<array{message: string, source: string}>>> $allErrors */
         $allErrors = $localFile->getErrors();
-        $sources   = [];
+
+        $sources = [];
 
         foreach ($allErrors as $allError) {
             foreach ($allError as $columnErrors) {
@@ -69,7 +70,8 @@ final class EnumCaseOrderSniffTest extends TestCase
 
         $ruleset = new Ruleset($config);
 
-        $path      = self::FIXTURE_DIR . $fixture;
+        $path = self::FIXTURE_DIR . $fixture;
+
         $localFile = new LocalFile($path, $ruleset, $config);
         $localFile->process();
 
@@ -100,9 +102,11 @@ final class EnumCaseOrderSniffTest extends TestCase
 
         $localFile->fixer->fixFile();
 
-        $result       = $localFile->fixer->getContents();
+        $result = $localFile->fixer->getContents();
+
         $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
-        $expected     = file_get_contents($expectedPath);
+
+        $expected = file_get_contents($expectedPath);
 
         Assert::assertSame($expected, $result);
     }
@@ -115,7 +119,8 @@ final class EnumCaseOrderSniffTest extends TestCase
             '--sniffs=' . self::SNIFF_CODE . ',Generic.Files.LineEndings',
         ]);
 
-        $content   = str_replace("\n", "\r\n", (string) file_get_contents(self::FIXTURE_DIR . 'WrongOrderSpaced.inc'));
+        $content = str_replace("\n", "\r\n", (string) file_get_contents(self::FIXTURE_DIR . 'WrongOrderSpaced.inc'));
+
         $dummyFile = new DummyFile($content, new Ruleset($config), $config);
         $dummyFile->process();
 

@@ -76,7 +76,8 @@ final class MethodOrderSniffTest extends TestCase
 
         $ruleset = new Ruleset($config);
 
-        $path      = self::FIXTURE_DIR . $fixture;
+        $path = self::FIXTURE_DIR . $fixture;
+
         $localFile = new LocalFile($path, $ruleset, $config);
         $localFile->process();
 
@@ -123,9 +124,11 @@ final class MethodOrderSniffTest extends TestCase
 
         $localFile->fixer->fixFile();
 
-        $result       = $localFile->fixer->getContents();
+        $result = $localFile->fixer->getContents();
+
         $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
-        $expected     = file_get_contents($expectedPath);
+
+        $expected = file_get_contents($expectedPath);
 
         Assert::assertSame($expected, $result);
     }
@@ -138,8 +141,9 @@ final class MethodOrderSniffTest extends TestCase
             '--sniffs=' . self::SNIFF_CODE . ',Generic.Files.LineEndings',
         ]);
 
-        $fixture   = (string) file_get_contents(self::FIXTURE_DIR . 'WrongAlphabeticalOrder.inc');
-        $content   = str_replace("\n", "\r\n", $fixture);
+        $fixture = (string) file_get_contents(self::FIXTURE_DIR . 'WrongAlphabeticalOrder.inc');
+        $content = str_replace("\n", "\r\n", $fixture);
+
         $dummyFile = new DummyFile($content, new Ruleset($config), $config);
         $dummyFile->process();
 

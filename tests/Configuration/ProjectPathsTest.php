@@ -30,7 +30,8 @@ final class ProjectPathsTest extends TestCase
     #[TestDox('Absolute autoload paths are taken as they are')]
     public function testAbsolutePathsAreTakenAsTheyAre(): void
     {
-        $project   = new TemporaryProject();
+        $project = new TemporaryProject();
+
         $elsewhere = new TemporaryProject();
         $elsewhere->write('shared/A.php');
 

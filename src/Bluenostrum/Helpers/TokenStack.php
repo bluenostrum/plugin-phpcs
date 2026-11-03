@@ -95,6 +95,15 @@ final readonly class TokenStack
         return new self($phpcsFile->getTokens());
     }
 
+    /**
+     * True when the token carries the field, such as `nested_parenthesis`, which PHP_CodeSniffer
+     * sets only on a token inside parentheses.
+     */
+    public function has(int $ptr, string $field): bool
+    {
+        return array_key_exists($field, $this->token($ptr));
+    }
+
     private function integer(int $ptr, string $field): int
     {
         return $this->findInteger($ptr, $field) ?? throw $this->missingField($ptr, $field);

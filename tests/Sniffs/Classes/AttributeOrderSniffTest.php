@@ -243,9 +243,11 @@ final class AttributeOrderSniffTest extends TestCase
 
         $localFile->fixer->fixFile();
 
-        $result       = $localFile->fixer->getContents();
+        $result = $localFile->fixer->getContents();
+
         $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
-        $expected     = file_get_contents($expectedPath);
+
+        $expected = file_get_contents($expectedPath);
 
         Assert::assertSame($expected, $result);
     }

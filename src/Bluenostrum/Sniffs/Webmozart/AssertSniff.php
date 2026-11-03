@@ -119,7 +119,8 @@ final class AssertSniff implements Sniff
 
         $indent = $this->getLineIndent($tokens, $classStart);
         $inner  = $indent . self::INDENT_STEP;
-        $eol    = $phpcsFile->eolChar;
+
+        $eol = $phpcsFile->eolChar;
 
         $newContent = '(';
 
@@ -147,7 +148,8 @@ final class AssertSniff implements Sniff
      */
     private function collectArguments(TokenStack $tokens, int $parenOpen, int $parenClose): array
     {
-        $args    = [];
+        $args = [];
+
         $current = null;
 
         for ($i = $parenOpen + 1; $i < $parenClose; ++$i) {
@@ -168,9 +170,11 @@ final class AssertSniff implements Sniff
             }
 
             // Jump over any nested bracket so its commas don't split arguments.
-            $end     = $this->matchingCloser($tokens, $i) ?? $i;
+            $end = $this->matchingCloser($tokens, $i) ?? $i;
+
             $current = [$current[0] ?? $i, $end];
-            $i       = $end;
+
+            $i = $end;
         }
 
         if ($current !== null) {

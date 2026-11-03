@@ -42,7 +42,8 @@ final class EnumCaseUppercaseSniff implements Sniff
         $ptr = $opener;
 
         while (($casePtr = $phpcsFile->findNext(T_ENUM_CASE, $ptr + 1, $closer)) !== false) {
-            $ptr     = $casePtr;
+            $ptr = $casePtr;
+
             $namePtr = $phpcsFile->findNext(T_STRING, $casePtr, $closer);
 
             if ($namePtr === false) {

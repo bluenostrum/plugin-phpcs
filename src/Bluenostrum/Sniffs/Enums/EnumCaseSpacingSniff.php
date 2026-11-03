@@ -46,7 +46,8 @@ final class EnumCaseSpacingSniff implements Sniff
         }
 
         $regionStart = $prevSemicolon + 1;
-        $regionEnd   = $blockStart - 1;
+
+        $regionEnd = $blockStart - 1;
 
         if ($regionStart > $regionEnd || ! $this->isWhitespaceRegion($tokens, $regionStart, $regionEnd)) {
             $phpcsFile->addError(
@@ -74,11 +75,13 @@ final class EnumCaseSpacingSniff implements Sniff
     /** @return list<CaseInfo> */
     private function collectCases(File $phpcsFile, TokenStack $tokens, int $stackPtr, int $opener): array
     {
-        $closer    = $tokens->pointer($stackPtr, 'scope_closer');
+        $closer = $tokens->pointer($stackPtr, 'scope_closer');
+
         $enumLevel = $tokens->level($stackPtr);
 
         $cases = [];
-        $ptr   = $opener;
+
+        $ptr = $opener;
 
         while (($casePtr = $phpcsFile->findNext(T_ENUM_CASE, $ptr + 1, $closer)) !== false) {
             $ptr = $casePtr;
@@ -98,7 +101,8 @@ final class EnumCaseSpacingSniff implements Sniff
                 'blockStart' => $this->findBlockStart($tokens, $casePtr),
                 'semicolon'  => $semicolon,
             ];
-            $ptr     = $semicolon;
+
+            $ptr = $semicolon;
         }
 
         return $cases;
@@ -121,7 +125,8 @@ final class EnumCaseSpacingSniff implements Sniff
         int $regionEnd,
         int $blockStart,
     ): void {
-        $eol    = $phpcsFile->eolChar;
+        $eol = $phpcsFile->eolChar;
+
         $indent = $this->getLineIndent($tokens, $blockStart);
 
         $fixer = $phpcsFile->fixer;
@@ -204,7 +209,8 @@ final class EnumCaseSpacingSniff implements Sniff
         $check = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
 
         while ($tokens->code($check) === T_ATTRIBUTE_END) {
-            $ptr   = $tokens->pointer($check, 'attribute_opener');
+            $ptr = $tokens->pointer($check, 'attribute_opener');
+
             $check = $this->skipBackwardsOverWhitespace($tokens, $ptr - 1);
         }
 

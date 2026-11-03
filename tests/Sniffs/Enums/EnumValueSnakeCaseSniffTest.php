@@ -33,7 +33,8 @@ final class EnumValueSnakeCaseSniffTest extends TestCase
 
         /** @var array<int, array<int, list<array{message: string, source: string}>>> $allErrors */
         $allErrors = $localFile->getErrors();
-        $errors    = [];
+
+        $errors = [];
 
         foreach ($allErrors as $allError) {
             foreach ($allError as $columnErrors) {
@@ -57,7 +58,8 @@ final class EnumValueSnakeCaseSniffTest extends TestCase
 
         $ruleset = new Ruleset($config);
 
-        $path      = self::FIXTURE_DIR . $fixture;
+        $path = self::FIXTURE_DIR . $fixture;
+
         $localFile = new LocalFile($path, $ruleset, $config);
         $localFile->process();
 

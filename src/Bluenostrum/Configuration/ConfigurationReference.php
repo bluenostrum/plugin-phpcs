@@ -47,7 +47,8 @@ final readonly class ConfigurationReference
      */
     private static function build(array $standards): self
     {
-        $config                  = new ReflectionClass(Config::class)->newInstanceWithoutConstructor();
+        $config = new ReflectionClass(Config::class)->newInstanceWithoutConstructor();
+
         $config->dieOnUnknownArg = false;
         $config->restoreDefaults();
         $config->setCommandLineValues(['--' . self::BUILT_HERE, '--standard=' . implode(',', $standards)]);

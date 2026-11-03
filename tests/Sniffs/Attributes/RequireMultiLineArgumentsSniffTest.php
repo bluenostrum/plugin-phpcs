@@ -54,7 +54,8 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
 
         /** @var array<int, array<int, list<array{message: string, source: string, fixable: bool}>>> $allErrors */
         $allErrors = $localFile->getErrors();
-        $errors    = [];
+
+        $errors = [];
 
         foreach ($allErrors as $allError) {
             foreach ($allError as $columnErrors) {
@@ -82,7 +83,8 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
 
         $ruleset = new Ruleset($config);
 
-        $path      = self::FIXTURE_DIR . $fixture;
+        $path = self::FIXTURE_DIR . $fixture;
+
         $localFile = new LocalFile($path, $ruleset, $config);
         $localFile->process();
 
@@ -99,7 +101,8 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
     public function testFixCollidingWithAnotherChangeIsDiscarded(): void
     {
         $localFile = $this->processFixture('IntraGroup.inc');
-        $fixer     = $localFile->fixer;
+
+        $fixer = $localFile->fixer;
 
         $attribute = $localFile->findNext(T_ATTRIBUTE, 0);
         Assert::assertIsInt($attribute);
@@ -139,7 +142,8 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
 
         $localFile->fixer->fixFile();
 
-        $result   = $localFile->fixer->getContents();
+        $result = $localFile->fixer->getContents();
+
         $expected = file_get_contents(self::FIXTURE_DIR . $fixture . '.fixed');
 
         Assert::assertSame($expected, $result);

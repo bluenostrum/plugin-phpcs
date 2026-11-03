@@ -18,8 +18,11 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
   - no exclusion, alone or with others, leaves every file of a project path out, or a sniff or message of the standard out of all of one, beyond what the standard leaves out itself; exclusions are judged on the files of each path, through PHP_CodeSniffer's own `Filter` and pattern matching.
 
   What the command line adds belongs to the run. See the README.
+- `Bluenostrum.Formatting.AssignmentAlignment` requires a blank line before an assignment that the consecutive assignments above it could align only with more than 2 spaces before its operator, and fixes it: `$root      = …` under `$directory = …` becomes `$root = …` after a blank line.
 
 ### Changed
+
+- `Generic.Formatting.MultipleStatementAlignment` runs with `maxPadding` 2, so an assignment that would need more than 2 spaces to align starts a group of its own, with a single space. Together with `Bluenostrum.Formatting.AssignmentAlignment`, `phpcbf` rewrites the wider alignments of an existing codebase.
 
 - This repository's `phpcs.xml.dist` no longer exempts `tests/` from `Generic.Files.LineLength`, which the guard reports; the five long test lines are wrapped.
 - `symfony/process` is a dev requirement, for the test that runs PHP_CodeSniffer against a weakened configuration.

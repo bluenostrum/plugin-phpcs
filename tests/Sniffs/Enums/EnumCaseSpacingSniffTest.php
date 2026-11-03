@@ -60,7 +60,8 @@ final class EnumCaseSpacingSniffTest extends TestCase
 
         /** @var array<int, array<int, list<array{message: string, source: string, fixable: bool}>>> $allErrors */
         $allErrors = $localFile->getErrors();
-        $errors    = [];
+
+        $errors = [];
 
         foreach ($allErrors as $allError) {
             foreach ($allError as $columnErrors) {
@@ -87,7 +88,8 @@ final class EnumCaseSpacingSniffTest extends TestCase
 
         $ruleset = new Ruleset($config);
 
-        $path      = self::FIXTURE_DIR . $fixture;
+        $path = self::FIXTURE_DIR . $fixture;
+
         $localFile = new LocalFile($path, $ruleset, $config);
         $localFile->process();
 
@@ -123,7 +125,8 @@ final class EnumCaseSpacingSniffTest extends TestCase
     public function testFixCollidingWithAnotherChangeIsDiscarded(): void
     {
         $localFile = $this->processFixture('MissingBlankLine.inc');
-        $fixer     = $localFile->fixer;
+
+        $fixer = $localFile->fixer;
 
         $firstCase = $localFile->findNext(T_ENUM_CASE, 0);
         Assert::assertIsInt($firstCase);
@@ -158,9 +161,11 @@ final class EnumCaseSpacingSniffTest extends TestCase
 
         $localFile->fixer->fixFile();
 
-        $result       = $localFile->fixer->getContents();
+        $result = $localFile->fixer->getContents();
+
         $expectedPath = self::FIXTURE_DIR . $fixture . '.fixed';
-        $expected     = file_get_contents($expectedPath);
+
+        $expected = file_get_contents($expectedPath);
 
         Assert::assertSame($expected, $result);
     }

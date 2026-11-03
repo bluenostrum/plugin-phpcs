@@ -106,7 +106,9 @@ final readonly class ProjectPaths
     public static function existing(string $root): array
     {
         $composer = self::composer($root);
-        $vendor   = self::vendor($root, $composer);
+
+        $vendor = self::vendor($root, $composer);
+
         $declared = [];
 
         foreach (['autoload', 'autoload-dev'] as $section) {
@@ -142,7 +144,8 @@ final readonly class ProjectPaths
     private static function normalised(string $relative): string|null
     {
         $segments = [];
-        $climbs   = 0;
+
+        $climbs = 0;
 
         foreach (explode('/', $relative) as $segment) {
             if ($segment === '' || $segment === '.') {
@@ -178,9 +181,11 @@ final readonly class ProjectPaths
      */
     private static function resolve(string $root, string $entry): string
     {
-        $entry    = self::slashes($entry);
+        $entry = self::slashes($entry);
+
         $absolute = str_starts_with($entry, '/');
-        $path     = $absolute ? rtrim($entry, '/') : self::normalised($entry);
+
+        $path = $absolute ? rtrim($entry, '/') : self::normalised($entry);
 
         if ($path === null || $path === '') {
             throw new RuntimeException(sprintf(

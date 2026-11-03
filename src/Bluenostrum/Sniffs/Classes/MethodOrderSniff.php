@@ -179,7 +179,8 @@ final class MethodOrderSniff implements Sniff
         assert($actual !== []);
 
         $regionStart = $actual[0]['contentStart'];
-        $regionEnd   = max(array_column($actual, 'blockEnd'));
+
+        $regionEnd = max(array_column($actual, 'blockEnd'));
 
         $blocks = [];
 
@@ -187,7 +188,8 @@ final class MethodOrderSniff implements Sniff
             $blocks[] = $tokens->contentBetween($method['contentStart'], $method['blockEnd']);
         }
 
-        $eol        = $phpcsFile->eolChar;
+        $eol = $phpcsFile->eolChar;
+
         $newContent = implode($eol . $eol, $blocks);
 
         $fixer->beginChangeset();
@@ -216,7 +218,8 @@ final class MethodOrderSniff implements Sniff
     #[Override]
     public function process(File $phpcsFile, int $stackPtr): void
     {
-        $tokens      = TokenStack::fromFile($phpcsFile);
+        $tokens = TokenStack::fromFile($phpcsFile);
+
         $classOpener = $tokens->findPointer($stackPtr, 'scope_opener');
 
         if ($classOpener === null) {
@@ -227,7 +230,8 @@ final class MethodOrderSniff implements Sniff
         $classLevel  = $tokens->level($stackPtr);
 
         $methods = [];
-        $ptr     = $classOpener;
+
+        $ptr = $classOpener;
 
         while (($ptr = $phpcsFile->findNext(T_FUNCTION, $ptr + 1, $classCloser)) !== false) {
             if ($tokens->level($ptr) !== $classLevel + 1) {
@@ -282,7 +286,8 @@ final class MethodOrderSniff implements Sniff
         $check = $this->previousNonWhitespace($tokens, $ptr);
 
         while ($tokens->code($check) === T_ATTRIBUTE_END) {
-            $ptr   = $tokens->pointer($check, 'attribute_opener');
+            $ptr = $tokens->pointer($check, 'attribute_opener');
+
             $check = $this->previousNonWhitespace($tokens, $ptr);
         }
 
