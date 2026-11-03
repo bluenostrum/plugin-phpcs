@@ -5,9 +5,6 @@
     <!-- Base coding standard -->
     <rule ref="Doctrine" />
 
-    <!-- Stops the run when the configuration is weaker than this standard alone -->
-    <rule ref="Bluenostrum.Configuration.ConfigurationGuard"/>
-
     <!-- Bluenostrum sniffs -->
     <rule ref="Bluenostrum.Attributes.RequireMultiLineArguments"/>
     <rule ref="Bluenostrum.Classes.MethodOrder"/>

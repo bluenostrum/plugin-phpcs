@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Tests\Configuration;
 
-use Bluenostrum\Configuration\ProjectPaths;
+use Bluenostrum\Configuration\Project;
 use Bluenostrum\Tests\TemporaryProject;
 use JsonException;
 use PHPUnit\Framework\Assert;
@@ -16,9 +16,19 @@ use RuntimeException;
 
 use function sprintf;
 
-#[CoversClass(ProjectPaths::class)]
-final class ProjectPathsTest extends TestCase
+#[CoversClass(Project::class)]
+final class ProjectTest extends TestCase
 {
+    /** @return iterable<string, array{string, string|null}> */
+    public static function provideRelativePaths(): iterable
+    {
+        yield 'plain' => ['src/Legacy', 'src/Legacy'];
+        yield 'dotted and slashed' => ['./src/Legacy/', 'src/Legacy'];
+        yield 'the root' => ['.', ''];
+        yield 'absolute' => ['/tmp/src', null];
+        yield 'climbing' => ['src/../..', null];
+    }
+
     /** @return iterable<string, array{string}> */
     public static function provideRootEntries(): iterable
     {
@@ -27,7 +37,7 @@ final class ProjectPathsTest extends TestCase
         yield 'the filesystem root' => ['/'];
     }
 
-    #[TestDox('Absolute autoload paths are taken as they are')]
+    #[TestDox('Absolute autoload paths are taken as they are, and stay absolute among the relative ones')]
     public function testAbsolutePathsAreTakenAsTheyAre(): void
     {
         $project = new TemporaryProject();
@@ -38,7 +48,9 @@ final class ProjectPathsTest extends TestCase
 
         $project->composer(['autoload' => ['psr-4' => ['Shared\\' => $elsewhere->root . '/shared/']]]);
 
-        Assert::assertSame([$elsewhere->root . '/shared'], ProjectPaths::existing($project->root));
+        Assert::assertSame([$elsewhere->root . '/shared'], Project::at($project->root)->paths());
+
+        Assert::assertSame([$elsewhere->root . '/shared'], Project::at($project->root)->relativePaths());
     }
 
     #[TestDox('Dot segments are collapsed, so an entry is checked once under the path it names')]
@@ -50,7 +62,7 @@ final class ProjectPathsTest extends TestCase
 
         $project->write('lib/A.php');
 
-        Assert::assertSame([$project->root . '/lib'], ProjectPaths::existing($project->root));
+        Assert::assertSame([$project->root . '/lib'], Project::at($project->root)->paths());
     }
 
     #[TestDox('Every autoload and autoload-dev entry and the conventional directories, each once if it exists')]
@@ -98,7 +110,12 @@ final class ProjectPathsTest extends TestCase
                 $project->root . '/config',
                 $project->root . '/public',
             ],
-            ProjectPaths::existing($project->root),
+            Project::at($project->root)->paths(),
+        );
+
+        Assert::assertSame(
+            ['src', 'lib', 'legacy', 'generated', 'helpers.php', 'tests', 'bin', 'config', 'public'],
+            Project::at($project->root)->relativePaths(),
         );
     }
 
@@ -120,7 +137,7 @@ final class ProjectPathsTest extends TestCase
 
         $project->write('lib/B.php');
 
-        Assert::assertSame([$project->root . '/src', $project->root . '/lib'], ProjectPaths::existing($project->root));
+        Assert::assertSame([$project->root . '/src', $project->root . '/lib'], Project::at($project->root)->paths());
     }
 
     #[TestDox('A relative entry leaving the root sideways is kept under the directories it climbs')]
@@ -132,7 +149,7 @@ final class ProjectPathsTest extends TestCase
 
         $workspace->write('shared/A.php');
 
-        Assert::assertSame([$workspace->root . '/app/../shared'], ProjectPaths::existing($workspace->root . '/app'));
+        Assert::assertSame([$workspace->root . '/app/../shared'], Project::at($workspace->root . '/app')->paths());
     }
 
     #[TestDox('An entry in the vendor directory, the configured one or vendor/, is left out; one named alike is kept')]
@@ -162,7 +179,7 @@ final class ProjectPathsTest extends TestCase
                 $project->root . '/vendor-patches',
                 $project->root . '/libraries/acme/tool/bootstrap.php',
             ],
-            ProjectPaths::existing($project->root),
+            Project::at($project->root)->paths(),
         );
 
         $project->composer([
@@ -173,7 +190,7 @@ final class ProjectPathsTest extends TestCase
 
         Assert::assertSame(
             [$project->root . '/src', $project->root . '/vendor/acme/tool/autoload.php'],
-            ProjectPaths::existing($project->root),
+            Project::at($project->root)->paths(),
         );
     }
 
@@ -184,7 +201,23 @@ final class ProjectPathsTest extends TestCase
 
         $project->composer(['autoload' => ['psr-4' => ['Acme\\' => 'src/']]]);
 
-        Assert::assertSame([], ProjectPaths::existing($project->root));
+        Assert::assertSame([], Project::at($project->root)->paths());
+    }
+
+    #[TestDox('The settings are what extra.bluenostrum.phpcs holds, or null')]
+    public function testReadsTheSettings(): void
+    {
+        $project = new TemporaryProject();
+
+        $project->composer(['extra' => ['bluenostrum' => ['phpcs' => ['exclude' => []]]]]);
+
+        Assert::assertSame(['exclude' => []], Project::at($project->root)->settings());
+
+        Assert::assertSame($project->root . '/composer.json', Project::at($project->root)->file());
+
+        $project->composer(['extra' => ['bluenostrum' => 'none']]);
+
+        Assert::assertNull(Project::at($project->root)->settings());
     }
 
     #[DataProvider('provideRootEntries')]
@@ -204,7 +237,7 @@ final class ProjectPathsTest extends TestCase
             $entry,
         ));
 
-        ProjectPaths::existing($project->root);
+        Project::at($project->root);
     }
 
     #[TestDox('A composer.json that is not valid JSON is refused, naming the file and keeping the cause')]
@@ -215,7 +248,7 @@ final class ProjectPathsTest extends TestCase
         $project->write('composer.json', '{');
 
         try {
-            ProjectPaths::existing($project->root);
+            Project::at($project->root);
 
             Assert::fail('No exception was thrown.');
         } catch (RuntimeException $runtimeException) {
@@ -239,7 +272,14 @@ final class ProjectPathsTest extends TestCase
 
         $this->expectExceptionMessageIsOrContains(sprintf('%s/composer.json is not a JSON object.', $project->root));
 
-        ProjectPaths::existing($project->root);
+        Project::at($project->root);
+    }
+
+    #[DataProvider('provideRelativePaths')]
+    #[TestDox('A path is made relative to the root, or refused when absolute or climbing: $_dataName')]
+    public function testRelativisesAPath(string $path, string|null $relative): void
+    {
+        Assert::assertSame($relative, Project::relative($path));
     }
 
     #[TestDox('A project without a readable composer.json is refused')]
@@ -253,6 +293,6 @@ final class ProjectPathsTest extends TestCase
             sprintf('No readable composer.json in %s to read the paths from.', $project->root),
         );
 
-        ProjectPaths::existing($project->root);
+        Project::at($project->root);
     }
 }

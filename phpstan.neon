@@ -1,10 +1,2 @@
 includes:
     - vendor/bluenostrum/plugin-phpstan/extension.neon
-
-parameters:
-    ignoreErrors:
-        -
-            # register() reaches the ruleset registering the sniff only through the call stack:
-            # PHP_CodeSniffer passes it nothing.
-            identifier: bluenostrum.debug.forbidden
-            path: src/Bluenostrum/Sniffs/Configuration/ConfigurationGuardSniff.php

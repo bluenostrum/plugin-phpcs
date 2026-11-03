@@ -1,8 +1,8 @@
 {
     "name": "bluenostrum/plugin-phpcs",
-    "description": "Custom PHP_CodeSniffer rules for bluenostrum architecture enforcement",
+    "description": "Custom PHP_CodeSniffer rules for bluenostrum architecture enforcement, with the composer phpcs command",
     "license": "proprietary",
-    "type": "phpcodesniffer-standard",
+    "type": "composer-plugin",
     "authors": [
         {
             "name": "Antonio del Olmo",
@@ -11,7 +11,9 @@
     ],
     "require": {
         "php": "^8.5.12",
+        "ext-dom": "*",
         "ext-tokenizer": "*",
+        "composer-plugin-api": "^2.6",
         "doctrine/coding-standard": "^14.0",
         "squizlabs/php_codesniffer": "^4.0.4"
     },
@@ -21,6 +23,7 @@
         "bluenostrum/plugin-infection": "^1.1",
         "bluenostrum/plugin-phpstan": "^1.32",
         "bluenostrum/plugin-rector": "^1.3",
+        "composer/composer": "^2.10",
         "php-parallel-lint/php-parallel-lint": "^1.4",
         "phpunit/phpunit": "^13.4.6",
         "roave/security-advisories": "dev-latest",
@@ -109,14 +112,48 @@
                             "src/Bluenostrum/Sniffs/Webmozart/AssertSniff.php"
                         ],
                         "reason": "AssertSniff matches calls to Webmozart\\Assert\\Assert in the code it sniffs and names the class only through ::class, which never autoloads it."
+                    },
+                    {
+                        "errors": [
+                            "dev-dependency-in-prod"
+                        ],
+                        "packages": [
+                            "composer/composer"
+                        ],
+                        "paths": [
+                            "src/Bluenostrum/Composer"
+                        ],
+                        "reason": "The plugin runs inside Composer, which provides those classes itself; composer-plugin-api is the requirement, and composer/composer serves the analysis and the tests."
+                    },
+                    {
+                        "errors": [
+                            "shadow-dependency"
+                        ],
+                        "packages": [
+                            "symfony/console"
+                        ],
+                        "paths": [
+                            "src/Bluenostrum/Composer"
+                        ],
+                        "reason": "Composer provides symfony/console to a plugin at run time, as it provides its own classes; requiring it would install a copy beside the one Composer runs."
                     }
                 ]
+            },
+            "plugin": {
+                "check": [
+                    "phpcs"
+                ],
+                "generates": [
+                    "phpcs.xml.dist"
+                ],
+                "settings": "phpcs"
             }
         },
         "captainhook": {
             "config": "vendor/bluenostrum/plugin-captainhook/captainhook.json",
             "force-install": true
-        }
+        },
+        "class": "Bluenostrum\\Composer\\Plugin"
     },
     "scripts": {
         "coverage": [

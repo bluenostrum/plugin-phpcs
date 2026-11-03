@@ -4,6 +4,12 @@
     <arg value="p"/>
     <arg name="report" value="full"/>
 
+    <!-- The standard this package ships, found under src/ rather than through an installer, beside
+         the standards it builds on: PHP_CodeSniffer resolves a relative installed_paths against its
+         own directory, vendor/squizlabs/php_codesniffer, and the directive replaces the value the
+         installer set -->
+    <config name="installed_paths" value="../../../src,../../doctrine/coding-standard/lib,../../slevomat/coding-standard"/>
+
     <!-- coding standard -->
     <rule ref="Bluenostrum" />
 

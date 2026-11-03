@@ -25,7 +25,7 @@ use function unlink;
 
 use const JSON_THROW_ON_ERROR;
 
-/** A throwaway project directory for the configuration guard's tests, removed with the object. */
+/** A throwaway project directory for the configuration tests, removed with the object. */
 final readonly class TemporaryProject
 {
     public string $root;
@@ -61,7 +61,7 @@ final readonly class TemporaryProject
                 continue;
             }
 
-            $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+            $entry->isDir() && ! $entry->isLink() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
         }
 
         rmdir($this->root);
@@ -71,6 +71,11 @@ final readonly class TemporaryProject
     public function composer(array $composer): void
     {
         $this->write('composer.json', json_encode($composer, JSON_THROW_ON_ERROR));
+    }
+
+    public function remove(string $file): void
+    {
+        unlink($this->root . '/' . $file);
     }
 
     public function write(string $file, string $content = "<?php\n"): void
