@@ -48,8 +48,9 @@ final class SettingsTest extends TestCase
     }
 
     /**
-     * A project with src/, tests/, config/ and resources/migrations/ checked, and a docs/ directory
-     * that is not, whose composer.json holds the settings.
+     * A project with src/, tests/, config/ and resources/migrations/ checked, and docs/, resource/
+     * and srcx/ directories that are not, their names close to checked ones, whose composer.json
+     * holds the settings.
      */
     private function project(TemporaryProject $directory, mixed $settings): Project
     {
@@ -67,6 +68,8 @@ final class SettingsTest extends TestCase
             'config/services.php',
             'resources/migrations/V1.php',
             'docs/example.php',
+            'resource/example.php',
+            'srcx/D.php',
         ];
 
         foreach ($files as $file) {
@@ -169,7 +172,9 @@ final class SettingsTest extends TestCase
             ];
         }
 
-        foreach (['an empty path' => ['tests/Fixture', ''], 'a number' => [1]] as $name => $paths) {
+        $malformed = ['an empty path' => ['tests/Fixture', ''], 'a blank path' => ['  '], 'a number' => [1]];
+
+        foreach ($malformed as $name => $paths) {
             yield 'paths with ' . $name => [
                 ['exclude' => [self::entry(['paths' => $paths])]],
                 [self::AT . '.exclude[0].paths must hold paths only.'],
@@ -255,11 +260,25 @@ final class SettingsTest extends TestCase
             ];
         }
 
-        yield 'a path outside the checked ones' => [
-            ['exclude' => [self::entry(['paths' => ['docs/example.php']])]],
+        foreach (['docs/example.php', 'resource', 'resource/example.php', 'srcx', 'srcx/D.php'] as $path) {
+            yield 'the path outside the checked ones ' . $path => [
+                ['exclude' => [self::entry(['paths' => [$path]])]],
+                [
+                    self::AT . '.exclude[0].paths holds "' . $path . '", which lies in no path PHP_CodeSniffer'
+                    . ' checks (src, resources/migrations, tests, config): name one inside them.',
+                ],
+            ];
+        }
+
+        yield 'every path of one exclusion is checked, whatever the problem of the one before' => [
+            ['exclude' => [self::entry(['paths' => ['/tmp/src', 'src', 'docs/example.php']])]],
             [
-                self::AT . '.exclude[0].paths holds "docs/example.php", which lies in no path PHP_CodeSniffer checks'
-                . ' (src, resources/migrations, tests, config): name one inside them.',
+                self::AT . '.exclude[0].paths holds "/tmp/src", which is no path inside the project: name one'
+                . ' relative to the root, without "..".',
+                self::AT . '.exclude[0].paths holds "src", which covers all of src/: name the files or directories'
+                . ' inside it that need the exclusion.',
+                self::AT . '.exclude[0].paths holds "docs/example.php", which lies in no path PHP_CodeSniffer'
+                . ' checks (src, resources/migrations, tests, config): name one inside them.',
             ],
         ];
 
@@ -293,11 +312,18 @@ final class SettingsTest extends TestCase
 
         $project = $this->project($directory, $settings);
 
-        $this->expectExceptionObject(new InvalidSettings(
-            $project->file() . " weakens the PHP_CodeSniffer configuration:\n- " . implode("\n- ", $problems),
-        ));
+        try {
+            Settings::of($project);
+        } catch (InvalidSettings $invalidSettings) {
+            Assert::assertSame(
+                $project->file() . " weakens the PHP_CodeSniffer configuration:\n- " . implode("\n- ", $problems),
+                $invalidSettings->getMessage(),
+            );
 
-        Settings::of($project);
+            return;
+        }
+
+        Assert::fail('The settings were taken.');
     }
 
     /** @param list<array{list<string>, list<string>}> $exclusions */

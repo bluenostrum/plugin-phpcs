@@ -7,6 +7,7 @@ namespace Bluenostrum\Tests\Configuration;
 use Bluenostrum\Configuration\Configuration;
 use Bluenostrum\Configuration\InvalidSettings;
 use Bluenostrum\Configuration\Project;
+use Bluenostrum\Standard;
 use Bluenostrum\Tests\TemporaryProject;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -15,16 +16,20 @@ use PHPUnit\Framework\TestCase;
 
 use function dirname;
 use function file_get_contents;
-use function realpath;
+use function file_put_contents;
+use function mkdir;
+use function rmdir;
 use function sprintf;
+use function unlink;
 
 #[CoversClass(Configuration::class)]
+#[CoversClass(Standard::class)]
 final class ConfigurationTest extends TestCase
 {
-    /** The standard this repository ships, as the generated file refers to it from elsewhere. */
+    /** The standard this repository ships, as the written file refers to it from elsewhere. */
     private function ruleset(): string
     {
-        return (string) realpath(dirname(__DIR__, 2) . '/src/Bluenostrum/ruleset.xml');
+        return Standard::RULESET;
     }
 
     #[TestDox('The configuration applies the standard by path to every checked path, with the exclusions')]
@@ -59,7 +64,7 @@ final class ConfigurationTest extends TestCase
             sprintf(
                 "<?xml version=\"1.0\"?>\n<ruleset name=\"project\">\n  <arg value=\"p\"/>\n"
                 . "  <arg name=\"report\" value=\"full\"/>\n  <rule ref=\"%s\"/>\n"
-                . "  <file>src</file>\n  <file>tests</file>\n  <file>bin</file>\n"
+                . "  <file>../src</file>\n  <file>../tests</file>\n  <file>../bin</file>\n"
                 . "  <exclude-pattern>tests/Fixture</exclude-pattern>\n"
                 . "  <exclude-pattern>src/Legacy/*</exclude-pattern>\n"
                 . "  <rule ref=\"Bluenostrum.Enums.EnumValueSnakeCase\">\n"
@@ -72,13 +77,42 @@ final class ConfigurationTest extends TestCase
         );
     }
 
-    #[TestDox('The standard is referred to relative to the root when the package is installed under it')]
+    #[TestDox('The standard is referred to by its absolute path when it lies outside the root, a sibling included')]
+    public function testRefersToTheStandardAbsolutelyWhenOutsideTheRoot(): void
+    {
+        $project = new TemporaryProject();
+
+        $project->composer(['autoload' => ['psr-4' => ['Acme\\' => 'src/']]]);
+
+        $project->write('src/A.php');
+
+        $sibling = $project->root . '-package';
+
+        mkdir($sibling);
+
+        try {
+            file_put_contents($sibling . '/ruleset.xml', '<ruleset/>');
+
+            foreach ([$this->ruleset(), $sibling . '/ruleset.xml'] as $ruleset) {
+                Assert::assertStringContainsString(
+                    sprintf('<rule ref="%s"/>', $ruleset),
+                    Configuration::for(Project::at($project->root), $ruleset),
+                );
+            }
+        } finally {
+            unlink($sibling . '/ruleset.xml');
+
+            rmdir($sibling);
+        }
+    }
+
+    #[TestDox('The standard is referred to up from var/, relative to the root, when the package is under it')]
     public function testRefersToTheStandardRelativeToTheRootWhenInstalledUnderIt(): void
     {
         $repository = dirname(__DIR__, 2);
 
         Assert::assertStringContainsString(
-            '<rule ref="src/Bluenostrum/ruleset.xml"/>',
+            '<rule ref="../src/Bluenostrum/ruleset.xml"/>',
             Configuration::for(Project::at($repository)),
         );
     }
@@ -100,8 +134,8 @@ final class ConfigurationTest extends TestCase
         Configuration::for(Project::at($project->root));
     }
 
-    #[TestDox('The configuration is written as phpcs.xml.dist at the root')]
-    public function testWritesTheConfigurationAtTheRoot(): void
+    #[TestDox('The configuration is written as var/phpcs.xml.dist, var/ created when missing')]
+    public function testWritesTheConfigurationUnderVar(): void
     {
         $project = new TemporaryProject();
 
@@ -109,10 +143,16 @@ final class ConfigurationTest extends TestCase
 
         $project->write('src/A.php');
 
+        Assert::assertDirectoryDoesNotExist($project->root . '/var');
+
         $file = Configuration::write(Project::at($project->root));
 
-        Assert::assertSame($project->root . '/phpcs.xml.dist', $file);
+        Assert::assertSame($project->root . '/var/phpcs.xml.dist', $file);
 
         Assert::assertSame(Configuration::for(Project::at($project->root)), file_get_contents($file));
+
+        $project->write('src/B.php');
+
+        Assert::assertSame($file, Configuration::write(Project::at($project->root)));
     }
 }

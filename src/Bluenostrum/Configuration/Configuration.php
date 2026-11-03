@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Configuration;
 
+use Bluenostrum\Standard;
 use DOMDocument;
 use DOMElement;
 use RuntimeException;
 
+use function dirname;
 use function file_put_contents;
-use function realpath;
+use function is_dir;
+use function mkdir;
 use function sprintf;
 use function str_starts_with;
 use function strlen;
@@ -18,14 +21,19 @@ use function substr;
 /**
  * The phpcs.xml.dist a project runs PHP_CodeSniffer with, generated from its composer.json: the
  * Bluenostrum standard, referenced through this package's ruleset by path, the paths the run
- * checks, and the project's exclusions. Written at the project root on every run and on every
- * install, so an editor finds it too; the project ignores it in git.
+ * checks, and the project's exclusions. Written under var/ on every run, so the root stays clean;
+ * var/ is ignored by git in every bluenostrum repository. PHP_CodeSniffer resolves the checked
+ * paths and the ruleset reference against the file's own directory, so they climb to the root
+ * with "../".
  *
  * @internal Not part of the package's API; the phpcs command is.
  */
 final readonly class Configuration
 {
-    public const string FILE = 'phpcs.xml.dist';
+    public const string FILE = 'var/phpcs.xml.dist';
+
+    /** The way from the file's directory to the root, where the checked paths are relative to. */
+    private const string UP = '../';
 
     /** @param array<string, string> $attributes */
     private static function element(
@@ -61,8 +69,6 @@ final readonly class Configuration
             foreach ($exclusion->paths as $path) {
                 $ruleset->appendChild(self::element($document, 'exclude-pattern', [], $path));
             }
-
-            return;
         }
 
         foreach ($exclusion->sniffs as $sniff) {
@@ -77,12 +83,15 @@ final readonly class Configuration
     }
 
     /**
-     * The configuration of the project as XML.
+     * The configuration of the project as XML, applying the standard's ruleset.xml: this package's,
+     * or the file given.
      *
      * @throws InvalidSettings
      */
-    public static function for(Project $project): string
+    public static function for(Project $project, string|null $ruleset = null): string
     {
+        $standard = self::ruleset($project, $ruleset ?? Standard::RULESET);
+
         $exclusions = Settings::of($project);
 
         $document = new DOMDocument('1.0');
@@ -97,10 +106,10 @@ final readonly class Configuration
 
         $ruleset->appendChild(self::element($document, 'arg', ['name' => 'report', 'value' => 'full']));
 
-        $ruleset->appendChild(self::element($document, 'rule', ['ref' => self::ruleset($project)]));
+        $ruleset->appendChild(self::element($document, 'rule', ['ref' => $standard]));
 
         foreach ($project->relativePaths() as $path) {
-            $ruleset->appendChild(self::element($document, 'file', [], $path));
+            $ruleset->appendChild(self::element($document, 'file', [], self::UP . $path));
         }
 
         foreach ($exclusions as $exclusion) {
@@ -111,21 +120,20 @@ final readonly class Configuration
     }
 
     /**
-     * The path of this package's ruleset.xml as the project refers to it: relative to the root
-     * when the package is installed under it, so the file holds nothing of the machine, else
-     * absolute.
+     * The path of the standard's ruleset.xml as the file refers to it: up from var/ and relative
+     * to the root when the file lies under it, so the configuration holds nothing of the machine,
+     * else absolute.
      */
-    private static function ruleset(Project $project): string
+    private static function ruleset(Project $project, string $ruleset): string
     {
-        $ruleset = (string) realpath(__DIR__ . '/../ruleset.xml');
-
         return str_starts_with($ruleset, $project->root . '/')
-            ? substr($ruleset, strlen($project->root) + 1)
+            ? self::UP . substr($ruleset, strlen($project->root) + 1)
             : $ruleset;
     }
 
     /**
-     * Writes the configuration at the project root, and returns its path.
+     * Writes the configuration under the project's var/, creating it when missing, and returns
+     * the file's path.
      *
      * @throws InvalidSettings
      */
@@ -134,6 +142,12 @@ final readonly class Configuration
         $xml = self::for($project);
 
         $file = $project->root . '/' . self::FILE;
+
+        $directory = dirname($file);
+
+        if (! is_dir($directory)) {
+            mkdir($directory);
+        }
 
         if (file_put_contents($file, $xml) === false) {
             throw new RuntimeException(sprintf('Could not write %s.', $file));

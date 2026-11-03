@@ -24,7 +24,7 @@ composer require --dev bluenostrum/plugin-phpcs
 The package is a Composer plugin; allow it in `config.allow-plugins`, beside
 `dealerdirect/phpcodesniffer-composer-installer`, which still registers the Doctrine and Slevomat
 standards it builds on. Delete the repository's `phpcs.xml.dist` and its `phpcs` and `phpcbf`
-scripts, which the command replaces, and ignore the file the command generates:
+scripts, which the command replaces:
 
 ```json
 "config": {
@@ -35,10 +35,6 @@ scripts, which the command replaces, and ignore the file the command generates:
 }
 ```
 
-```gitignore
-/phpcs.xml.dist
-```
-
 ## Usage
 
 ```bash
@@ -46,9 +42,10 @@ composer phpcs        # reports what the standard rejects
 composer phpcs --fix  # fixes what phpcbf can
 ```
 
-The command writes `phpcs.xml.dist` at the repository root from `composer.json`, then runs
-PHP_CodeSniffer on it from the root. The file is generated on every run and after every
-`composer install` and `composer update`, so an editor finds it too, and holds:
+The command writes `var/phpcs.xml.dist` from `composer.json`, then runs PHP_CodeSniffer on it
+from the root. The file is written on every run under `var/`, which every bluenostrum repository
+ignores in git, so the root holds no tool file; point an editor integration at
+`var/phpcs.xml.dist`. It holds:
 
 - the `Bluenostrum` standard, referred to through this package's `ruleset.xml` by path;
 - a `<file>` for every path the run checks: each `psr-4`, `psr-0`, `classmap` and `files` entry
@@ -57,8 +54,10 @@ PHP_CodeSniffer on it from the root. The file is generated on every run and afte
   analyses them;
 - the repository's exclusions, below.
 
-Nothing on the command line is the repository's, so nothing narrows the run; a scoped
-`vendor/bin/phpcs src/Thing.php` by hand still works on the generated file.
+PHP_CodeSniffer resolves the paths and the standard's reference against the file's own directory,
+so the file writes them one level up (`../src`). Nothing on the command line is the repository's,
+so nothing narrows the run; a scoped `vendor/bin/phpcs --standard=var/phpcs.xml.dist src/Thing.php`
+by hand still works on the written file.
 
 ## Exclusions
 
@@ -138,6 +137,6 @@ are excluded.
 
 ## The plugin contract
 
-`extra.bluenostrum.plugin` in this package's `composer.json` declares the `phpcs` command, the
-`phpcs` settings key and the generated `phpcs.xml.dist` to `bluenostrum/plugin-captainhook`, whose
-`verify` runs the command and whose `doctor` requires the generated file ignored and never tracked.
+`extra.bluenostrum.plugin` in this package's `composer.json` declares the `phpcs` command and the
+`phpcs` settings key to `bluenostrum/plugin-captainhook`, whose `verify` runs the command and whose
+`doctor` refuses a `phpcs.xml.dist` at the root of a repository that installs the package.

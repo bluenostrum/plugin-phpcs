@@ -126,12 +126,12 @@ final class PhpcsCommandTest extends TestCase
             $process->getErrorOutput(),
         );
 
-        Assert::assertFileDoesNotExist($project->root . '/phpcs.xml.dist');
+        Assert::assertFileDoesNotExist($project->root . '/var/phpcs.xml.dist');
 
         Assert::assertSame(self::UNSPACED, file_get_contents($project->root . '/src/A.php'));
     }
 
-    #[TestDox('reports the files the standard rejects, naming the sniff, and generates phpcs.xml.dist')]
+    #[TestDox('reports the files the standard rejects, naming the sniff, and writes var/phpcs.xml.dist')]
     public function testReportsTheViolations(): void
     {
         $project = $this->project();
@@ -145,7 +145,7 @@ final class PhpcsCommandTest extends TestCase
             $process->getOutput(),
         );
 
-        Assert::assertFileExists($project->root . '/phpcs.xml.dist');
+        Assert::assertFileExists($project->root . '/var/phpcs.xml.dist');
 
         Assert::assertSame(self::UNSPACED, file_get_contents($project->root . '/src/A.php'));
     }

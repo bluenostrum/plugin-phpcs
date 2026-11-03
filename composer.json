@@ -135,9 +135,6 @@
                 ]
             },
             "plugin": {
-                "generates": [
-                    "phpcs.xml.dist"
-                ],
                 "settings": "phpcs",
                 "verify": [
                     "phpcs"

@@ -145,12 +145,12 @@ final class Settings
         return $exclusions;
     }
 
-    /** Whether $relative lies strictly inside a path the run checks. */
+    /** Whether $relative lies strictly inside a path the run checks: below it, never being it. */
     private function inside(string $relative): bool
     {
         return array_any(
             $this->project->relativePaths(),
-            static fn (string $checked): bool => str_starts_with($relative . '/', $checked . '/'),
+            static fn (string $checked): bool => str_starts_with($relative, $checked . '/'),
         );
     }
 

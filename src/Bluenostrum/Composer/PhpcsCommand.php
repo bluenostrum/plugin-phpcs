@@ -27,7 +27,7 @@ use const PHP_BINARY;
 
 /**
  * composer phpcs: PHP_CodeSniffer on the Bluenostrum standard over the project, on the
- * phpcs.xml.dist generated from the project's composer.json first, or with --fix phpcbf fixing
+ * var/phpcs.xml.dist written from the project's composer.json first, or with --fix phpcbf fixing
  * what it can. The command line is the package's: the project adds nothing to it, so nothing
  * narrows the run; what a project excludes goes under extra.bluenostrum.phpcs in its composer.json.
  */
