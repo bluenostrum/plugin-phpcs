@@ -7,5 +7,4 @@ use Bluenostrum\Rector\Preset;
 return Preset::for(__DIR__)
     ->withSkip([
         __DIR__ . '/tests/Fixture/*',
-        __DIR__ . '/vendor/*',
     ]);
