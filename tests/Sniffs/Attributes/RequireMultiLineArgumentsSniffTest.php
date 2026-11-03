@@ -110,7 +110,8 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
         $fixer->enabled = true;
         $fixer->replaceToken($closer, ' )');
 
-        new ReflectionProperty(File::class, 'activeListener')->setValue($localFile, RequireMultiLineArgumentsSniff::class);
+        new ReflectionProperty(File::class, 'activeListener')
+            ->setValue($localFile, RequireMultiLineArgumentsSniff::class);
 
         new RequireMultiLineArgumentsSniff()->process($localFile, $attribute);
 

@@ -186,7 +186,10 @@ final class EnumCaseSpacingSniffTest extends TestCase
     {
         $localFile = $this->processFixture('MissingBlankLine.inc');
 
-        Assert::assertSame(file_get_contents(self::FIXTURE_DIR . 'MissingBlankLine.inc'), $localFile->fixer->getContents());
+        Assert::assertSame(
+            file_get_contents(self::FIXTURE_DIR . 'MissingBlankLine.inc'),
+            $localFile->fixer->getContents(),
+        );
     }
 
     #[DataProvider('violationProvider')]

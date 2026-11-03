@@ -9,6 +9,21 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+### Added
+
+- `Bluenostrum.Configuration.ConfigurationGuard` stops PHP_CodeSniffer, before it checks a file and with its process error, when the configuration a project gives it is weaker than the `Bluenostrum` standard alone. It runs when PHP_CodeSniffer registers it and rebuilds the run's standards without the command line, then compares them with the standard alone:
+  - every sniff of the standard runs, with the properties the standard gives it, and no code of the standard gets a lower severity; more sniffs are fine;
+  - no `<arg>` hides findings, narrows the sniffs or the files, and no `ignore_*_on_exit` setting keeps findings from failing the run;
+  - a `<file>` entry covers every project path holding a file to check: the `autoload` and `autoload-dev` entries of `composer.json` and `bin/`, `config/` and `public/`, outside the vendor directory;
+  - no exclusion, alone or with others, leaves every file of a project path out, or a sniff or message of the standard out of all of one, beyond what the standard leaves out itself; exclusions are judged on the files of each path, through PHP_CodeSniffer's own `Filter` and pattern matching.
+
+  What the command line adds belongs to the run. See the README.
+
+### Changed
+
+- This repository's `phpcs.xml.dist` no longer exempts `tests/` from `Generic.Files.LineLength`, which the guard reports; the five long test lines are wrapped.
+- `symfony/process` is a dev requirement, for the test that runs PHP_CodeSniffer against a weakened configuration.
+
 ## [1.12.1] - 2026-11-02
 
 ### Changed

@@ -76,7 +76,7 @@ final class EnumCaseUppercaseSniffTest extends TestCase
         return $localFile;
     }
 
-    #[TestDox('Every non-uppercase case of a single-line enum is reported, including the first and those after a valid case')]
+    #[TestDox('Every non-uppercase case of a single-line enum is reported, the first and those after a valid case too')]
     public function testCompactEnumReportsEveryWrongCase(): void
     {
         Assert::assertSame(

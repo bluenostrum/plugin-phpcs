@@ -13,9 +13,4 @@
 
     <!-- Exclude test fixtures -->
     <exclude-pattern>tests/Fixture</exclude-pattern>
-
-    <!-- Exclude line length rule for test files -->
-    <rule ref="Generic.Files.LineLength">
-        <exclude-pattern>tests/*</exclude-pattern>
-    </rule>
 </ruleset>

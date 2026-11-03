@@ -138,7 +138,8 @@ final class MethodOrderSniffTest extends TestCase
             '--sniffs=' . self::SNIFF_CODE . ',Generic.Files.LineEndings',
         ]);
 
-        $content   = str_replace("\n", "\r\n", (string) file_get_contents(self::FIXTURE_DIR . 'WrongAlphabeticalOrder.inc'));
+        $fixture   = (string) file_get_contents(self::FIXTURE_DIR . 'WrongAlphabeticalOrder.inc');
+        $content   = str_replace("\n", "\r\n", $fixture);
         $dummyFile = new DummyFile($content, new Ruleset($config), $config);
         $dummyFile->process();
 
