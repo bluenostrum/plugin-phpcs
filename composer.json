@@ -17,7 +17,7 @@
     },
     "require-dev": {
         "bluenostrum/plugin-captainhook": "^1.4",
-        "bluenostrum/plugin-dependency-analyser": "^1.1",
+        "bluenostrum/plugin-dependency-analyser": "^1.2",
         "bluenostrum/plugin-infection": "^1.1",
         "bluenostrum/plugin-phpstan": "^1.32",
         "bluenostrum/plugin-rector": "^1.3",
@@ -99,15 +99,6 @@
             },
             "dependency-analyser": {
                 "ignore": [
-                    {
-                        "errors": [
-                            "unused-dependency"
-                        ],
-                        "packages": [
-                            "doctrine/coding-standard"
-                        ],
-                        "reason": "src/Bluenostrum/ruleset.xml includes the Doctrine standard by name; no PHP code references it."
-                    },
                     {
                         "errors": [
                             "dev-dependency-in-prod"
