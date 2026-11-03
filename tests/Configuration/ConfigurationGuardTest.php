@@ -25,6 +25,8 @@ use ReflectionClass;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
+use function array_combine;
+use function array_map;
 use function chdir;
 use function dirname;
 use function file_put_contents;
@@ -134,6 +136,10 @@ final class ConfigurationGuardTest extends TestCase
             . '<exclude-pattern>tests/Fixture/*</exclude-pattern>'
             . '<rule ref="Generic.Files.LineLength"><exclude-pattern>src/Acme/Thing.php</exclude-pattern></rule>'
             . '<rule ref="Generic.Files.LineLength.TooLong"><exclude-pattern>*/Thing.php</exclude-pattern></rule>',
+        ];
+
+        yield "a global exclusion of the first file of a path, in the files' order" => [
+            self::STANDARD . '<exclude-pattern>src/Acme/Other.php</exclude-pattern>',
         ];
 
         yield "more sniffs, a higher severity, another type and the run's own settings" => [
@@ -399,6 +405,25 @@ final class ConfigurationGuardTest extends TestCase
                 self::STANDARD . '<file>helpers.php</file>'
                 . '<rule ref="Generic.Files.LineLength"><exclude-pattern>*/helpers.php</exclude-pattern></rule>',
             ),
+        );
+    }
+
+    #[TestDox('The files of a path are listed in the order of their paths, whatever order the directory lists them in')]
+    public function testListsTheFilesInTheOrderOfTheirPaths(): void
+    {
+        $project = new TemporaryProject();
+
+        $files = ['a.php', 'b/c.php', 'b/d.php', 'e.php', 'f/g.php', 'h.php', 'i.php', 'j.php'];
+
+        foreach ($files as $file) {
+            $project->write($file);
+        }
+
+        $paths = array_map(static fn (string $file): string => $project->root . '/' . $file, $files);
+
+        Assert::assertSame(
+            array_combine($paths, $paths),
+            CoverageAudit::files($project->root, $project->root, ConfigurationReference::standard()),
         );
     }
 

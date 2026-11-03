@@ -23,10 +23,13 @@ use function in_array;
 use function is_array;
 use function is_dir;
 use function iterator_to_array;
+use function ksort;
 use function preg_match;
 use function sprintf;
 use function str_replace;
 use function str_starts_with;
+
+use const SORT_STRING;
 
 /**
  * Judges exclusions on the files of each project path, the way PHP_CodeSniffer applies them: the
@@ -93,7 +96,7 @@ final readonly class CoverageAudit
     /**
      * The files under the path the configuration lets PHP_CodeSniffer check: its extensions, its
      * global exclusions and --ignore, through PHP_CodeSniffer's own Filter, relative patterns
-     * read against $basedir as a run reads them. Each file is keyed by its path.
+     * read against $basedir as a run reads them. Each file is keyed by its path, in their order.
      *
      * @return array<string>
      */
@@ -108,10 +111,14 @@ final readonly class CoverageAudit
 
         $filter = new Filter($iterator, $basedir, $configuration->config, $configuration->ruleset);
 
-        return array_map(
+        $files = array_map(
             static fn (mixed $file): string => $file instanceof SplFileInfo ? $file->getPathname() : $path,
             iterator_to_array(new RecursiveIteratorIterator($filter)),
         );
+
+        ksort($files, SORT_STRING);
+
+        return $files;
     }
 
     /**
