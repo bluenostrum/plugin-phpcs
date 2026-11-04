@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Tests\Configuration;
 
+use Bluenostrum\Composer\InvalidSettings;
+use Bluenostrum\Configuration\Codebase;
 use Bluenostrum\Configuration\Configuration;
-use Bluenostrum\Configuration\InvalidSettings;
-use Bluenostrum\Configuration\Project;
 use Bluenostrum\Standard;
 use Bluenostrum\Tests\TemporaryProject;
 use PHP_CodeSniffer\Config;
@@ -99,7 +99,7 @@ final class ConfigurationTest extends TestCase
                 $this->ruleset(),
                 $project->root,
             ),
-            Configuration::for(Project::at($project->root)),
+            Configuration::for(Codebase::at($project->root)),
         );
     }
 
@@ -135,14 +135,14 @@ final class ConfigurationTest extends TestCase
             'extra' => ['bluenostrum' => ['exclude' => $exclude]],
         ], JSON_THROW_ON_ERROR));
 
-        $project = Project::at($directory->root . '/' . $root);
+        $codebase = Codebase::at($directory->root . '/' . $root);
 
-        $config = new Config(['--standard=' . Configuration::write($project)]);
+        $config = new Config(['--standard=' . Configuration::write($codebase)]);
 
         $checked = [];
 
         foreach (new FileList($config, new Ruleset($config)) as $file) {
-            $checked[] = substr($file->getFilename(), strlen($project->root) + 1);
+            $checked[] = substr($file->getFilename(), strlen($codebase->project->root) + 1);
         }
 
         sort($checked);
@@ -180,7 +180,7 @@ final class ConfigurationTest extends TestCase
             foreach ([$this->ruleset(), $sibling . '/ruleset.xml'] as $ruleset) {
                 Assert::assertStringContainsString(
                     sprintf('<rule ref="%s"/>', $ruleset),
-                    Configuration::for(Project::at($project->root), $ruleset),
+                    Configuration::for(Codebase::at($project->root), $ruleset),
                 );
             }
         } finally {
@@ -197,7 +197,7 @@ final class ConfigurationTest extends TestCase
 
         Assert::assertStringContainsString(
             '<rule ref="../src/Bluenostrum/ruleset.xml"/>',
-            Configuration::for(Project::at($repository)),
+            Configuration::for(Codebase::at($repository)),
         );
     }
 
@@ -215,7 +215,7 @@ final class ConfigurationTest extends TestCase
 
         $this->expectException(InvalidSettings::class);
 
-        Configuration::for(Project::at($project->root));
+        Configuration::for(Codebase::at($project->root));
     }
 
     #[TestDox('The configuration is written as var/phpcs.xml.dist, var/ created when missing')]
@@ -229,14 +229,14 @@ final class ConfigurationTest extends TestCase
 
         Assert::assertDirectoryDoesNotExist($project->root . '/var');
 
-        $file = Configuration::write(Project::at($project->root));
+        $file = Configuration::write(Codebase::at($project->root));
 
         Assert::assertSame($project->root . '/var/phpcs.xml.dist', $file);
 
-        Assert::assertSame(Configuration::for(Project::at($project->root)), file_get_contents($file));
+        Assert::assertSame(Configuration::for(Codebase::at($project->root)), file_get_contents($file));
 
         $project->write('src/B.php');
 
-        Assert::assertSame($file, Configuration::write(Project::at($project->root)));
+        Assert::assertSame($file, Configuration::write(Codebase::at($project->root)));
     }
 }

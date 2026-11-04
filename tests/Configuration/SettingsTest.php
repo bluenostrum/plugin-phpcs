@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Tests\Configuration;
 
+use Bluenostrum\Composer\InvalidSettings;
+use Bluenostrum\Configuration\Codebase;
 use Bluenostrum\Configuration\Exclusion;
-use Bluenostrum\Configuration\InvalidSettings;
-use Bluenostrum\Configuration\Project;
 use Bluenostrum\Configuration\Settings;
 use Bluenostrum\Tests\TemporaryProject;
 use PHPUnit\Framework\Assert;
@@ -23,7 +23,6 @@ use function mkdir;
 use const JSON_THROW_ON_ERROR;
 
 #[CoversClass(Settings::class)]
-#[CoversClass(InvalidSettings::class)]
 #[CoversClass(Exclusion::class)]
 final class SettingsTest extends TestCase
 {
@@ -60,7 +59,7 @@ final class SettingsTest extends TestCase
      * A project with src/, tests/, bin/ and public/ checked, and fixtures/, generated/, docs/ and x1
      * that are not, whose composer.json holds the shared exclusions and the phpcs settings.
      */
-    private function layout(TemporaryProject $directory, mixed $exclude, mixed $settings = null): Project
+    private function layout(TemporaryProject $directory, mixed $exclude, mixed $settings = null): Codebase
     {
         $directory->composer([
             'autoload' => ['psr-4' => ['Acme\\' => 'src/']],
@@ -86,7 +85,7 @@ final class SettingsTest extends TestCase
             $directory->write($file);
         }
 
-        return Project::at($directory->root);
+        return Codebase::at($directory->root);
     }
 
     /**
@@ -94,7 +93,7 @@ final class SettingsTest extends TestCase
      * and srcx/ directories that are not, their names close to checked ones, whose composer.json
      * holds the settings.
      */
-    private function project(TemporaryProject $directory, mixed $settings): Project
+    private function project(TemporaryProject $directory, mixed $settings): Codebase
     {
         $directory->composer([
             'autoload' => ['psr-4' => ['Acme\\' => 'src/', 'Migrations\\' => 'resources/migrations/']],
@@ -118,7 +117,7 @@ final class SettingsTest extends TestCase
             $directory->write($file);
         }
 
-        return Project::at($directory->root);
+        return Codebase::at($directory->root);
     }
 
     /**
@@ -151,7 +150,7 @@ final class SettingsTest extends TestCase
 
         yield 'every entry' => [
             [self::shared(['fixtures']), self::shared(['generated/*', 'docs'])],
-            [['fixtures'], ['generated/Model.php', 'docs']],
+            [['fixtures', 'generated/Model.php', 'docs']],
         ];
     }
 
@@ -522,7 +521,7 @@ final class SettingsTest extends TestCase
 
         Assert::assertEquals(
             [new Exclusion(['fixtures'], [], literal: true)],
-            Settings::of(Project::at($directory->root)),
+            Settings::of(Codebase::at($directory->root)),
         );
     }
 
@@ -545,7 +544,7 @@ final class SettingsTest extends TestCase
 
         Assert::assertEquals(
             [new Exclusion(['fixtures'], [], literal: true)],
-            Settings::of(Project::at($directory->root . '/a*b?c[d]')),
+            Settings::of(Codebase::at($directory->root . '/a*b?c[d]')),
         );
     }
 
@@ -562,7 +561,8 @@ final class SettingsTest extends TestCase
             Settings::of($project);
         } catch (InvalidSettings $invalidSettings) {
             Assert::assertSame(
-                $project->file() . " weakens the PHP_CodeSniffer configuration:\n- " . implode("\n- ", $problems),
+                $project->project->file()
+                . " weakens the PHP_CodeSniffer configuration:\n- " . implode("\n- ", $problems),
                 $invalidSettings->getMessage(),
             );
 
@@ -588,7 +588,8 @@ final class SettingsTest extends TestCase
             Settings::of($project);
         } catch (InvalidSettings $invalidSettings) {
             Assert::assertSame(
-                $project->file() . " weakens the PHP_CodeSniffer configuration:\n- " . implode("\n- ", $problems),
+                $project->project->file()
+                . " weakens the PHP_CodeSniffer configuration:\n- " . implode("\n- ", $problems),
                 $invalidSettings->getMessage(),
             );
 

@@ -14,6 +14,7 @@
         "ext-dom": "*",
         "ext-tokenizer": "*",
         "composer-plugin-api": "^2.6",
+        "bluenostrum/plugin-composer": "^1.0",
         "doctrine/coding-standard": "^14.0",
         "squizlabs/php_codesniffer": "^4.0.4"
     },
@@ -32,6 +33,11 @@
         "webmozart/assert": "^2.5"
     },
     "repositories": [
+        {
+            "name": "plugin-composer",
+            "type": "vcs",
+            "url": "https://github.com/bluenostrum/plugin-composer"
+        },
         {
             "name": "plugin-infection",
             "type": "vcs",

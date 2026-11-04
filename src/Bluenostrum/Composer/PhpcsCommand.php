@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Composer;
 
+use Bluenostrum\Configuration\Codebase;
 use Bluenostrum\Configuration\Configuration;
-use Bluenostrum\Configuration\InvalidSettings;
-use Bluenostrum\Configuration\Project;
 use Composer\Command\BaseCommand;
 use Composer\Util\Platform;
 use Composer\Util\ProcessExecutor;
@@ -63,7 +62,7 @@ final class PhpcsCommand extends BaseCommand
         }
 
         try {
-            Configuration::write(Project::at((string) getcwd()));
+            Configuration::write(Codebase::at((string) getcwd()));
         } catch (InvalidSettings | RuntimeException $exception) {
             $this->getIO()->writeError($exception->getMessage());
 

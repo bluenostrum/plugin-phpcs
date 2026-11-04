@@ -9,6 +9,10 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+### Changed
+
+- The package requires `bluenostrum/plugin-composer` and reads the project through it: `composer.json`, the settings problems and `extra.bluenostrum.exclude` come from the one copy every tool plugin shares, in place of this package's own `Project` reading and `InvalidSettings` and its own validation of the shared exclusions. Every message stays as it was, and so do the paths `composer phpcs` checks and the `var/phpcs.xml.dist` it writes.
+
 ## [2.1.0] - 2026-11-04
 
 ### Added

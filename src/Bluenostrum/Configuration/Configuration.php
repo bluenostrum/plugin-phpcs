@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Configuration;
 
+use Bluenostrum\Composer\InvalidSettings;
 use Bluenostrum\Standard;
 use DOMDocument;
 use DOMElement;
@@ -121,11 +122,11 @@ final readonly class Configuration
      *
      * @throws InvalidSettings
      */
-    public static function for(Project $project, string|null $ruleset = null): string
+    public static function for(Codebase $codebase, string|null $ruleset = null): string
     {
-        $standard = self::ruleset($project, $ruleset ?? Standard::RULESET);
+        $standard = self::ruleset($codebase, $ruleset ?? Standard::RULESET);
 
-        $exclusions = Settings::of($project);
+        $exclusions = Settings::of($codebase);
 
         $document = new DOMDocument('1.0');
 
@@ -141,12 +142,12 @@ final readonly class Configuration
 
         $ruleset->appendChild(self::element($document, 'rule', ['ref' => $standard]));
 
-        foreach ($project->relativePaths() as $path) {
+        foreach ($codebase->relativePaths() as $path) {
             $ruleset->appendChild(self::element($document, 'file', [], self::UP . $path));
         }
 
         foreach ($exclusions as $exclusion) {
-            self::exclude($document, $ruleset, $exclusion, $project->root);
+            self::exclude($document, $ruleset, $exclusion, $codebase->project->root);
         }
 
         return (string) $document->saveXML();
@@ -157,10 +158,10 @@ final readonly class Configuration
      * to the root when the file lies under it, so the configuration holds nothing of the machine,
      * else absolute.
      */
-    private static function ruleset(Project $project, string $ruleset): string
+    private static function ruleset(Codebase $codebase, string $ruleset): string
     {
-        return str_starts_with($ruleset, $project->root . '/')
-            ? self::UP . substr($ruleset, strlen($project->root) + 1)
+        return str_starts_with($ruleset, $codebase->project->root . '/')
+            ? self::UP . substr($ruleset, strlen($codebase->project->root) + 1)
             : $ruleset;
     }
 
@@ -170,11 +171,11 @@ final readonly class Configuration
      *
      * @throws InvalidSettings
      */
-    public static function write(Project $project): string
+    public static function write(Codebase $codebase): string
     {
-        $xml = self::for($project);
+        $xml = self::for($codebase);
 
-        $file = $project->root . '/' . self::FILE;
+        $file = $codebase->project->root . '/' . self::FILE;
 
         $directory = dirname($file);
 
