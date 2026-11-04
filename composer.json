@@ -166,14 +166,6 @@
                 ]
             },
             "psalm": {
-                "ignoreFiles": [
-                    {
-                        "paths": [
-                            "tests/Fixture"
-                        ],
-                        "reason": "The sniff fixtures hold the code the sniffs report; they are not code to analyse."
-                    }
-                ],
                 "stubs": [
                     "vendor/squizlabs/php_codesniffer/src/Sniffs/Sniff.php",
                     "vendor/squizlabs/php_codesniffer/src/Files/File.php",
@@ -181,16 +173,6 @@
                     "vendor/squizlabs/php_codesniffer/src/Config.php",
                     "vendor/squizlabs/php_codesniffer/src/Ruleset.php",
                     "vendor/squizlabs/php_codesniffer/src/Fixer.php"
-                ]
-            },
-            "rector": {
-                "skip": [
-                    {
-                        "paths": [
-                            "tests/Fixture/*"
-                        ],
-                        "reason": "The sniff fixtures hold the code the sniffs report; they are not code to rewrite."
-                    }
                 ]
             }
         },
