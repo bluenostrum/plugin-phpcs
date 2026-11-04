@@ -15,7 +15,7 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 - A repository's exclusions move from `phpcs.xml.dist` to `extra.bluenostrum.phpcs.exclude` in `composer.json`: each entry names a reason, the paths it covers and, to leave some sniffs out only, their codes. The command refuses, with every problem at once, an exclusion without a reason or paths, a path outside the project, missing, in no checked path or covering one whole, a pattern that starts at all of one, and a code that is no sniff; PHP_CodeSniffer then does not run.
 - The package's type is `composer-plugin`, no longer `phpcodesniffer-standard`: the generated file refers to the standard by path, so no installer registers it; `dealerdirect/phpcodesniffer-composer-installer` still registers Doctrine and Slevomat. `ext-dom` is a requirement, for the generated file.
 - `ProjectPaths` is `Project`, which also reads the settings.
-- The repository itself takes the other tools from the sibling plugins at 2.0, as its consumers do: the scripts and the hand-written `phpstan.neon` and `rector.php` are gone, with the sniff fixtures skipped under `extra.bluenostrum.rector` instead; its own `phpcs` and `phpcbf` scripts and hand-written `phpcs.xml.dist` stay.
+- The repository itself takes the other tools from the sibling plugins at 2.0, as its consumers do: the scripts and the hand-written `phpstan.neon` and `rector.php` are gone, with the sniff fixtures skipped under `extra.bluenostrum.rector` instead; its own `phpcs` and `phpcbf` scripts run the package's command on the repository itself, so the hand-written root `phpcs.xml.dist` is gone too, its fixture exclusion moved under `extra.bluenostrum.phpcs`.
 
 ### Removed
 

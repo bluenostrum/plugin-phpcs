@@ -134,6 +134,16 @@
                     }
                 ]
             },
+            "phpcs": {
+                "exclude": [
+                    {
+                        "paths": [
+                            "tests/Fixture"
+                        ],
+                        "reason": "The sniff fixtures hold the code the sniffs report; they are not code to style."
+                    }
+                ]
+            },
             "plugin": {
                 "settings": "phpcs",
                 "verify": [
@@ -160,11 +170,11 @@
     "scripts": {
         "phpcbf": [
             "@putenv XDEBUG_MODE=off",
-            "php -d memory_limit=2G vendor/bin/phpcbf"
+            "@php tests/Composer/run.php phpcs --fix"
         ],
         "phpcs": [
             "@putenv XDEBUG_MODE=off",
-            "php -d memory_limit=2G vendor/bin/phpcs -s --colors --cache"
+            "@php tests/Composer/run.php phpcs"
         ]
     }
 }
