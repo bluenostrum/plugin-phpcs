@@ -9,6 +9,8 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-04
+
 ### Changed
 
 - The package is a Composer plugin providing `composer phpcs`: it writes the repository's `var/phpcs.xml.dist` from `composer.json` (the `Bluenostrum` standard through this package's `ruleset.xml` by path, a `<file>` per checked path, the repository's exclusions, every path one level up since PHP_CodeSniffer resolves them against the file's directory) and runs PHP_CodeSniffer on it, or phpcbf with `--fix`. The file lives under `var/`, which every bluenostrum repository ignores in git, so the root holds no tool file and nothing needs a `.gitignore` entry; an editor integration points at `var/phpcs.xml.dist`. Nothing is written at install time. The command line is the package's, so nothing narrows the run; a repository deletes its `phpcs.xml.dist` and its `phpcs` and `phpcbf` scripts and allows the plugin in `config.allow-plugins`. `extra.bluenostrum.plugin` declares the command and the settings key to `bluenostrum/plugin-captainhook`.
@@ -59,7 +61,8 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 - The sniffs read the token stack through the internal `Bluenostrum\Helpers\TokenStack`, which checks the type of every token field it reads, so a malformed token raises an `UnexpectedValueException` or `OutOfBoundsException` instead of being read as `null`. What the sniffs report and fix is unchanged.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/1.14.0...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/2.0.0...HEAD
+[2.0.0]: https://github.com/bluenostrum/plugin-phpcs/compare/1.14.0...2.0.0
 [1.14.0]: https://github.com/bluenostrum/plugin-phpcs/compare/1.13.0...1.14.0
 [1.13.0]: https://github.com/bluenostrum/plugin-phpcs/compare/1.12.1...1.13.0
 [1.12.1]: https://github.com/bluenostrum/plugin-phpcs/compare/1.12.0...1.12.1
