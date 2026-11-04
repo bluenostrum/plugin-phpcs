@@ -21,7 +21,7 @@ The package is private; declare it as a VCS repository:
 composer require --dev bluenostrum/plugin-phpcs
 ```
 
-The package is a Composer plugin; allow it in `config.allow-plugins`, beside
+The package is a Composer plugin; allow it in `config.allow-plugins`, through the `bluenostrum/plugin-*` pattern that covers every bluenostrum plugin, beside
 `dealerdirect/phpcodesniffer-composer-installer`, which still registers the Doctrine and Slevomat
 standards it builds on. Delete the repository's `phpcs.xml.dist` and its `phpcs` and `phpcbf`
 scripts, which the command replaces:
@@ -29,7 +29,7 @@ scripts, which the command replaces:
 ```json
 "config": {
     "allow-plugins": {
-        "bluenostrum/plugin-phpcs": true,
+        "bluenostrum/plugin-*": true,
         "dealerdirect/phpcodesniffer-composer-installer": true
     }
 }

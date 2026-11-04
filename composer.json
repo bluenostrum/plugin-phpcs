@@ -22,11 +22,11 @@
         "bluenostrum/plugin-dependency-analyser": "^2.0",
         "bluenostrum/plugin-infection": "^2.0",
         "bluenostrum/plugin-phpstan": "^2.0",
+        "bluenostrum/plugin-phpunit": "^1.0",
         "bluenostrum/plugin-psalm": "^1.0",
         "bluenostrum/plugin-rector": "^2.0",
         "composer/composer": "^2.10",
         "php-parallel-lint/php-parallel-lint": "^1.4",
-        "phpunit/phpunit": "^13.4.6",
         "roave/security-advisories": "dev-latest",
         "symfony/process": "^8.1",
         "webmozart/assert": "^2.5"
@@ -61,6 +61,11 @@
             "name": "plugin-psalm",
             "type": "vcs",
             "url": "https://github.com/bluenostrum/plugin-psalm"
+        },
+        {
+            "name": "plugin-phpunit",
+            "type": "vcs",
+            "url": "https://github.com/bluenostrum/plugin-phpunit"
         }
     ],
     "autoload": {
@@ -79,12 +84,7 @@
     },
     "config": {
         "allow-plugins": {
-            "bluenostrum/plugin-captainhook": true,
-            "bluenostrum/plugin-dependency-analyser": true,
-            "bluenostrum/plugin-infection": true,
-            "bluenostrum/plugin-phpstan": true,
-            "bluenostrum/plugin-psalm": true,
-            "bluenostrum/plugin-rector": true,
+            "bluenostrum/plugin-*": true,
             "captainhook/captainhook-phar": true,
             "captainhook/plugin-composer": true,
             "dealerdirect/phpcodesniffer-composer-installer": true,
@@ -149,6 +149,15 @@
                         "reason": "The sniff fixtures hold the code the sniffs report; they are not code to style."
                     }
                 ]
+            },
+            "phpunit": {
+                "const": {
+                    "PHP_CODESNIFFER_CBF": false,
+                    "PHP_CODESNIFFER_VERBOSITY": 0
+                },
+                "ini": {
+                    "zend.assertions": "0"
+                }
             },
             "plugin": {
                 "settings": "phpcs",
