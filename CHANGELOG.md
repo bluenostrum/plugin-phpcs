@@ -9,6 +9,8 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-11-04
+
 ### Added
 
 - `extra.bluenostrum.exclude`, the paths every bluenostrum tool leaves out as no code to check, listed once for all of them: each entry names `paths` and a `reason`, a `*` in a path matching within one segment and the only wildcard. Every file or directory a path matches becomes an `<exclude-pattern>` of the written ruleset, after the exclusions of `phpcs.exclude`, which keeps working unchanged; the pattern is anchored at the root's absolute path and ends at a `/` or the path's end, case-sensitively, so excluding `tests/Fixture` leaves `tests/FixtureTest.php`, `tests/Fixtures/` and `src/tests/Fixture` checked. The command refuses, with every problem at once and after those of `phpcs.exclude`, an exclude that is no list, an entry that is no object of `paths` and `reason`, an unknown field, a path that is absolute, climbs out with `..`, is the whole project or matches nothing, and one covering `bin`, `public`, `src` or `tests`: matching the directory itself or every file and directory directly inside it, dotfiles included.
@@ -65,7 +67,8 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 - The sniffs read the token stack through the internal `Bluenostrum\Helpers\TokenStack`, which checks the type of every token field it reads, so a malformed token raises an `UnexpectedValueException` or `OutOfBoundsException` instead of being read as `null`. What the sniffs report and fix is unchanged.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/2.0.0...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.0...HEAD
+[2.1.0]: https://github.com/bluenostrum/plugin-phpcs/compare/2.0.0...2.1.0
 [2.0.0]: https://github.com/bluenostrum/plugin-phpcs/compare/1.14.0...2.0.0
 [1.14.0]: https://github.com/bluenostrum/plugin-phpcs/compare/1.13.0...1.14.0
 [1.13.0]: https://github.com/bluenostrum/plugin-phpcs/compare/1.12.1...1.13.0
