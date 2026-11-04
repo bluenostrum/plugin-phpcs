@@ -152,6 +152,26 @@ final class ProjectTest extends TestCase
         Assert::assertSame([$workspace->root . '/app/../shared'], Project::at($workspace->root . '/app')->paths());
     }
 
+    #[TestDox('A path beside the root whose name extends the root name stays absolute')]
+    public function testKeepsASiblingNamedLikeTheRootAbsolute(): void
+    {
+        $workspace = new TemporaryProject();
+
+        $workspace->write('app/src/A.php');
+
+        $workspace->write('app-shared/B.php');
+
+        $workspace->write(
+            'app/composer.json',
+            sprintf('{"autoload": {"psr-4": {"Acme\\\\": "src/", "Shared\\\\": "%s/app-shared/"}}}', $workspace->root),
+        );
+
+        Assert::assertSame(
+            ['src', $workspace->root . '/app-shared'],
+            Project::at($workspace->root . '/app')->relativePaths(),
+        );
+    }
+
     #[TestDox('An entry in the vendor directory, the configured one or vendor/, is left out; one named alike is kept')]
     public function testLeavesTheVendorDirectoryOut(): void
     {
