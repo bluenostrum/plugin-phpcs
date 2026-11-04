@@ -102,6 +102,41 @@ that would weaken the standard, and runs nothing:
   (`Generic.Files.LineLength.TooLong`).
 - A field or setting it does not know.
 
+## Shared exclusions
+
+A path that holds no code to check at all, for any tool (fixtures, generated files, a test
+project), goes once under `extra.bluenostrum.exclude`, which every bluenostrum tool plugin reads,
+instead of once per tool:
+
+```json
+"extra": {
+    "bluenostrum": {
+        "exclude": [
+            {
+                "paths": ["tests/Fixture", "generated/*.php"],
+                "reason": "Fixtures and generated code hold no code to check."
+            }
+        ]
+    }
+}
+```
+
+| Field | Holds |
+|---|---|
+| `paths` | Paths relative to the root, files or directories; a `*` matches any characters within one segment, never `/` |
+| `reason` | Why the paths hold no code to check |
+
+Each pattern is expanded against the root, and every file or directory it matches becomes an
+`<exclude-pattern>` of the ruleset, as an entry of `phpcs.exclude` without `sniffs` does; the
+shared exclusions follow those of `phpcs.exclude`. The command refuses, with every problem at
+once and beside those of `phpcs.exclude`:
+
+- An exclude that is no list, or an entry that is no object of `paths` and `reason`.
+- An entry without `reason`, or without `paths`, or a field it does not know.
+- A path that is absolute, climbs out with `..`, or is the root itself.
+- A path or pattern that matches nothing, or that is or matches a whole layout directory: `bin`,
+  `public`, `src` or `tests`.
+
 ## What the standard enables
 
 | Rule | Value |

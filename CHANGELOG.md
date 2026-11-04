@@ -9,6 +9,10 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+### Added
+
+- `extra.bluenostrum.exclude`, the paths every bluenostrum tool leaves out as no code to check, listed once for all of them: each entry names `paths` and a `reason`, a `*` in a path matching within one segment. Every file or directory a path matches becomes an `<exclude-pattern>` of the written ruleset, after the exclusions of `phpcs.exclude`, which keeps working unchanged. The command refuses, with every problem at once, an exclude that is no list, an entry that is no object of `paths` and `reason`, an unknown field, a path that is absolute, climbs out with `..`, is the root, matches nothing, or is or matches all of `bin`, `public`, `src` or `tests`.
+
 ## [2.0.0] - 2026-11-04
 
 ### Changed

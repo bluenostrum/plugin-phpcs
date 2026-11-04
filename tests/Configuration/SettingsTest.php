@@ -30,6 +30,11 @@ final class SettingsTest extends TestCase
     private const string NO_REASON = '.reason must say why PHP_CodeSniffer cannot check the code there: '
         . 'no exclusion goes without one.';
 
+    private const string SHARED = 'extra.bluenostrum.exclude';
+
+    private const string NO_SHARED_REASON = '.reason must say why the paths hold no code to check: '
+        . 'no exclusion goes without one.';
+
     private const array VALID = [
         'paths' => ['tests/Fixture'],
         'reason' => 'Fixtures hold input and expected output.',
@@ -45,6 +50,37 @@ final class SettingsTest extends TestCase
     private static function entry(array $fields): array
     {
         return array_replace(self::VALID, $fields);
+    }
+
+    /**
+     * A project with src/, tests/, bin/ and public/ checked, and fixtures/, generated/, docs/ and x1
+     * that are not, whose composer.json holds the shared exclusions and the phpcs settings.
+     */
+    private function layout(TemporaryProject $directory, mixed $exclude, mixed $settings = null): Project
+    {
+        $directory->composer([
+            'autoload' => ['psr-4' => ['Acme\\' => 'src/']],
+            'autoload-dev' => ['psr-4' => ['Acme\\Tests\\' => 'tests/']],
+            'extra' => ['bluenostrum' => ['exclude' => $exclude, 'phpcs' => $settings]],
+        ]);
+
+        $files = [
+            'src/A.php',
+            'tests/ATest.php',
+            'bin/console',
+            'public/index.php',
+            'fixtures/a/one.php',
+            'fixtures/b/two.php',
+            'generated/Model.php',
+            'docs/example.php',
+            'x1',
+        ];
+
+        foreach ($files as $file) {
+            $directory->write($file);
+        }
+
+        return Project::at($directory->root);
     }
 
     /**
@@ -77,6 +113,36 @@ final class SettingsTest extends TestCase
         }
 
         return Project::at($directory->root);
+    }
+
+    /**
+     * Shared exclusions, and the paths each excludes from every sniff, relative to the root.
+     *
+     * @return iterable<string, array{mixed, list<list<string>>}>
+     */
+    public static function provideSharedExclusions(): iterable
+    {
+        yield 'none' => [null, []];
+
+        yield 'an empty list' => [[], []];
+
+        yield 'a plain path, normalised' => [[self::shared(['./fixtures/'])], [['fixtures']]];
+
+        yield 'a file' => [[self::shared(['generated/Model.php'])], [['generated/Model.php']]];
+
+        yield 'a pattern, expanded and sorted' => [[self::shared(['fixtures/*'])], [['fixtures/a', 'fixtures/b']]];
+
+        yield 'a pattern matching within one segment' => [
+            [self::shared(['fixtures/*/one.php', 'fixture*'])],
+            [['fixtures/a/one.php', 'fixtures']],
+        ];
+
+        yield 'a path outside the checked ones' => [[self::shared(['docs'])], [['docs']]];
+
+        yield 'every entry' => [
+            [self::shared(['fixtures']), self::shared(['generated/*', 'docs'])],
+            [['fixtures'], ['generated/Model.php', 'docs']],
+        ];
     }
 
     /**
@@ -303,6 +369,115 @@ final class SettingsTest extends TestCase
         ];
     }
 
+    /**
+     * Shared exclusions, the problems they make, and the settings of extra.bluenostrum.phpcs beside.
+     *
+     * @return iterable<string, array{0: mixed, 1: list<string>, 2?: mixed}>
+     */
+    public static function provideWeakenedSharedExclusions(): iterable
+    {
+        foreach (['a string' => 'fixtures', 'a map' => ['first' => self::shared(['fixtures'])]] as $name => $exclude) {
+            yield 'exclusions that are ' . $name => [$exclude, [self::SHARED . ' must be a list of exclusions.']];
+        }
+
+        foreach (['a string' => 'fixtures', 'an empty list' => [], 'a list' => ['fixtures']] as $name => $entry) {
+            yield 'an exclusion that is ' . $name => [
+                [$entry],
+                [self::SHARED . '[0] must be an object of paths and reason.'],
+            ];
+        }
+
+        yield 'an unknown field' => [
+            [[...self::shared(['fixtures']), 'sniffs' => ['Generic.Files.LineLength']]],
+            [self::SHARED . '[0].sniffs is no setting: an exclusion holds paths and reason.'],
+        ];
+
+        $malformed = ['missing' => null, 'empty' => [], 'a string' => 'fixtures', 'a map' => ['a' => 'x']];
+
+        foreach ($malformed as $name => $paths) {
+            yield 'paths ' . $name => [
+                [['paths' => $paths, 'reason' => 'R.']],
+                [self::SHARED . '[0].paths must list at least one path.'],
+            ];
+        }
+
+        foreach (['an empty path' => ['fixtures', ''], 'a number' => [1]] as $name => $paths) {
+            yield 'paths with ' . $name => [
+                [self::shared($paths)],
+                [self::SHARED . '[0].paths must hold paths only.'],
+            ];
+        }
+
+        foreach (['missing' => null, 'empty' => '', 'blank' => " \t", 'a number' => 1] as $name => $reason) {
+            yield 'a reason ' . $name => [
+                [['paths' => ['fixtures'], 'reason' => $reason]],
+                [self::SHARED . '[0]' . self::NO_SHARED_REASON],
+            ];
+        }
+
+        foreach (['/fixtures', '../fixtures', 'fixtures/../..', '.', './', 'fixtures/..'] as $path) {
+            yield 'the path ' . $path => [
+                [self::shared([$path])],
+                [
+                    self::SHARED . '[0].paths holds "' . $path . '", which is no path inside the project: name one'
+                    . ' relative to the root, without "..".',
+                ],
+            ];
+        }
+
+        foreach (['missing', 'fixtures/*.txt', 'fixtures/a/*/one.php', 'x?', '[x]1'] as $path) {
+            yield 'the path matching nothing ' . $path => [
+                [self::shared([$path])],
+                [self::SHARED . '[0].paths holds "' . $path . '", which matches nothing.'],
+            ];
+        }
+
+        $layout = ['src' => ['src'], './tests/' => ['tests'], 'bin' => ['bin'], 'publi*' => ['public']];
+
+        foreach ([...$layout, '*' => ['bin', 'public', 'src', 'tests']] as $path => $directories) {
+            $problems = [];
+
+            foreach ($directories as $directory) {
+                $problems[] = self::SHARED . '[0].paths holds "' . $path . '", which covers all of ' . $directory
+                    . '/: name the files or directories inside it that hold no code to check.';
+            }
+
+            yield 'a path covering ' . $path => [[self::shared([$path])], $problems];
+        }
+
+        yield 'every problem of every exclusion at once, after those of extra.bluenostrum.phpcs' => [
+            [
+                'fixtures',
+                ['paths' => ['/x', 'missing', 'fixtures'], 'reason' => ''],
+                self::shared(['src']),
+            ],
+            [
+                self::AT . '.exclude[0].paths holds "src", which covers all of src/: name the files or directories'
+                . ' inside it that need the exclusion.',
+                self::SHARED . '[0] must be an object of paths and reason.',
+                self::SHARED . '[1].paths holds "/x", which is no path inside the project: name one relative to'
+                . ' the root, without "..".',
+                self::SHARED . '[1].paths holds "missing", which matches nothing.',
+                self::SHARED . '[1]' . self::NO_SHARED_REASON,
+                self::SHARED . '[2].paths holds "src", which covers all of src/: name the files or directories'
+                . ' inside it that hold no code to check.',
+            ],
+            ['exclude' => [self::entry(['paths' => ['src']])]],
+        ];
+    }
+
+    /**
+     * A shared exclusion of the paths, with a reason.
+     *
+     * @param list<mixed> $paths
+     *
+     * @return array<string, mixed>
+     */
+    private static function shared(array $paths): array
+    {
+        return ['paths' => $paths, 'reason' => 'No code to check.'];
+    }
+
     /** @param list<string> $problems */
     #[DataProvider('provideWeakenedSettings')]
     #[TestDox('Settings that weaken the standard are refused with every problem: $_dataName')]
@@ -326,6 +501,32 @@ final class SettingsTest extends TestCase
         Assert::fail('The settings were taken.');
     }
 
+    /**
+     * @param list<string> $problems
+     * @param mixed        $settings those of extra.bluenostrum.phpcs
+     */
+    #[DataProvider('provideWeakenedSharedExclusions')]
+    #[TestDox('Shared exclusions that are no paths to leave out are refused with every problem: $_dataName')]
+    public function testRefusesWeakenedSharedExclusions(mixed $exclude, array $problems, mixed $settings = null): void
+    {
+        $directory = new TemporaryProject();
+
+        $project = $this->layout($directory, $exclude, $settings);
+
+        try {
+            Settings::of($project);
+        } catch (InvalidSettings $invalidSettings) {
+            Assert::assertSame(
+                $project->file() . " weakens the PHP_CodeSniffer configuration:\n- " . implode("\n- ", $problems),
+                $invalidSettings->getMessage(),
+            );
+
+            return;
+        }
+
+        Assert::fail('The shared exclusions were taken.');
+    }
+
     /** @param list<array{list<string>, list<string>}> $exclusions */
     #[DataProvider('provideValidSettings')]
     #[TestDox('Scoped exclusions with a reason are taken: $_dataName')]
@@ -340,5 +541,38 @@ final class SettingsTest extends TestCase
         }
 
         Assert::assertEquals($expected, Settings::of($this->project($directory, $settings)));
+    }
+
+    /** @param list<list<string>> $exclusions */
+    #[DataProvider('provideSharedExclusions')]
+    #[TestDox('Shared exclusions are taken, their paths expanded, for every sniff: $_dataName')]
+    public function testTakesSharedExclusions(mixed $exclude, array $exclusions): void
+    {
+        $directory = new TemporaryProject();
+
+        $expected = [];
+
+        foreach ($exclusions as $paths) {
+            $expected[] = new Exclusion($paths, []);
+        }
+
+        Assert::assertEquals($expected, Settings::of($this->layout($directory, $exclude)));
+    }
+
+    #[TestDox('Shared exclusions come after those of extra.bluenostrum.phpcs')]
+    public function testTakesSharedExclusionsAfterThoseOfPhpcs(): void
+    {
+        $directory = new TemporaryProject();
+
+        $project = $this->layout(
+            $directory,
+            [self::shared(['fixtures'])],
+            ['exclude' => [self::entry(['paths' => ['src/A.php'], 'sniffs' => ['Generic.Files.LineLength']])]],
+        );
+
+        Assert::assertEquals(
+            [new Exclusion(['src/A.php'], ['Generic.Files.LineLength']), new Exclusion(['fixtures'], [])],
+            Settings::of($project),
+        );
     }
 }

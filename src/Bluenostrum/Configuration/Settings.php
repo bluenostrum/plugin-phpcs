@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Bluenostrum\Configuration;
 
+use Closure;
+
 use function array_any;
+use function array_intersect;
 use function array_is_list;
 use function array_keys;
+use function array_map;
 use function explode;
 use function file_exists;
+use function glob;
 use function implode;
 use function in_array;
 use function is_array;
@@ -16,7 +21,9 @@ use function is_string;
 use function preg_match;
 use function sprintf;
 use function str_starts_with;
+use function strlen;
 use function strpbrk;
+use function strtr;
 use function substr;
 use function trim;
 
@@ -26,15 +33,30 @@ use function trim;
  * a path the run checks, and the sniffs it leaves out there, or none for every sniff. Nothing an
  * exclusion can say removes a sniff from a whole checked path.
  *
+ * Then the paths of extra.bluenostrum.exclude, which every bluenostrum tool leaves out as no code
+ * to check, each excluded from every sniff: an entry names a reason and the paths, a "*" matching
+ * within one segment, each expanding to files or directories that exist, never the root or a whole
+ * layout directory.
+ *
  * @internal Not part of the package's API; the phpcs command is.
  */
 final class Settings
 {
     public const string KEY = 'phpcs';
 
+    /** The key under extra.bluenostrum every bluenostrum tool reads the paths it leaves out from. */
+    public const string SHARED_KEY = 'exclude';
+
     private const string AT = 'extra.bluenostrum.' . self::KEY;
 
+    private const string SHARED_AT = 'extra.bluenostrum.' . self::SHARED_KEY;
+
     private const array FIELDS = ['paths', 'sniffs', 'reason'];
+
+    private const array SHARED_FIELDS = ['paths', 'reason'];
+
+    /** The directories of the bluenostrum layout, never excluded whole under extra.bluenostrum.exclude. */
+    private const array LAYOUT = ['bin', 'public', 'src', 'tests'];
 
     /** A sniff code: Standard.Category.Sniff. */
     private const string SNIFF = '/^[A-Z][A-Za-z0-9]*\.[A-Za-z0-9]+\.[A-Za-z0-9]+$/D';
@@ -63,34 +85,49 @@ final class Settings
     }
 
     /**
-     * One entry of the exclude list, or null when it is no object; an entry with problems still
-     * makes one, which of() never hands out.
+     * $entry as an object of $fields, which $holds names, with a problem for every other field it
+     * holds; null, with a problem, when it is no object.
+     *
+     * @param list<string> $fields
+     *
+     * @return array<mixed>|null
      */
-    private function exclusion(string $at, mixed $entry): Exclusion|null
+    private function entry(string $at, mixed $entry, array $fields, string $holds): array|null
     {
         if (! is_array($entry) || array_is_list($entry)) {
-            $this->problems[] = sprintf('%s must be an object of paths, sniffs and reason.', $at);
+            $this->problems[] = sprintf('%s must be an object of %s.', $at, $holds);
 
             return null;
         }
 
         foreach (array_keys($entry) as $field) {
-            if (in_array($field, self::FIELDS, true)) {
+            if (in_array($field, $fields, true)) {
                 continue;
             }
 
-            $this->problems[] = sprintf(
-                '%s.%s is no setting: an exclusion holds paths, sniffs and reason.',
-                $at,
-                $field,
-            );
+            $this->problems[] = sprintf('%s.%s is no setting: an exclusion holds %s.', $at, $field, $holds);
         }
 
-        $paths = $this->paths($at, $entry['paths'] ?? null);
+        return $entry;
+    }
+
+    /**
+     * One entry of the exclude list, or null when it is no object; an entry with problems still
+     * makes one, which of() never hands out.
+     */
+    private function exclusion(string $at, mixed $entry): Exclusion|null
+    {
+        $entry = $this->entry($at, $entry, self::FIELDS, 'paths, sniffs and reason');
+
+        if ($entry === null) {
+            return null;
+        }
+
+        $paths = $this->paths($at, $entry['paths'] ?? null, $this->scoped(...));
 
         $sniffs = $this->sniffs($at, $entry['sniffs'] ?? null);
 
-        $this->reason($at, $entry['reason'] ?? null);
+        $this->reason($at, $entry['reason'] ?? null, 'PHP_CodeSniffer cannot check the code there');
 
         return new Exclusion($paths, $sniffs);
     }
@@ -122,27 +159,7 @@ final class Settings
             $this->problems[] = sprintf('%s.%s is no setting: the only one is "exclude".', self::AT, $key);
         }
 
-        $entries = $settings['exclude'] ?? [];
-
-        if (! is_array($entries) || ! array_is_list($entries)) {
-            $this->problems[] = sprintf('%s.exclude must be a list of exclusions.', self::AT);
-
-            return [];
-        }
-
-        $exclusions = [];
-
-        foreach (array_keys($entries) as $index) {
-            $exclusion = $this->exclusion(sprintf('%s.exclude[%d]', self::AT, $index), $entries[$index]);
-
-            if (! $exclusion instanceof Exclusion) {
-                continue;
-            }
-
-            $exclusions[] = $exclusion;
-        }
-
-        return $exclusions;
+        return $this->listed(self::AT . '.exclude', $settings['exclude'] ?? [], $this->exclusion(...));
     }
 
     /** Whether $relative lies strictly inside a path the run checks: below it, never being it. */
@@ -155,7 +172,75 @@ final class Settings
     }
 
     /**
-     * The exclusions of the project's composer.json.
+     * The exclusions $entries list at $at, each made by $exclusion from its location and value.
+     *
+     * @param Closure(string, mixed): (Exclusion|null) $exclusion
+     *
+     * @return list<Exclusion>
+     */
+    private function listed(string $at, mixed $entries, Closure $exclusion): array
+    {
+        if (! is_array($entries) || ! array_is_list($entries)) {
+            $this->problems[] = sprintf('%s must be a list of exclusions.', $at);
+
+            return [];
+        }
+
+        $exclusions = [];
+
+        foreach (array_keys($entries) as $index) {
+            $made = $exclusion(sprintf('%s[%d]', $at, $index), $entries[$index]);
+
+            if (! $made instanceof Exclusion) {
+                continue;
+            }
+
+            $exclusions[] = $made;
+        }
+
+        return $exclusions;
+    }
+
+    /**
+     * The files and directories $relative, a path or a pattern of the shared exclude list, matches
+     * under the root, relative to it and sorted; none, with a problem, when it matches nothing or
+     * a whole layout directory. A "*" matches within one segment; "?" and "[" are taken literally.
+     *
+     * @return list<string>
+     */
+    private function matched(string $at, string $path, string $relative): array
+    {
+        $root = $this->project->root;
+
+        $found = glob(strtr($root . '/' . $relative, ['?' => '\?', '[' => '\[']));
+
+        $matches = array_map(
+            static fn (string $match): string => substr($match, strlen($root) + 1),
+            $found === false ? [] : $found,
+        );
+
+        if ($matches === []) {
+            $this->problems[] = sprintf('%s.paths holds "%s", which matches nothing.', $at, $path);
+        }
+
+        $layout = array_intersect($matches, self::LAYOUT);
+
+        foreach ($layout as $directory) {
+            $this->problems[] = sprintf(
+                '%s.paths holds "%s", which covers all of %s/: '
+                . 'name the files or directories inside it that hold no code to check.',
+                $at,
+                $path,
+                $directory,
+            );
+        }
+
+        return $layout === [] ? $matches : [];
+    }
+
+    /**
+     * The exclusions of the project's composer.json: those of extra.bluenostrum.phpcs, then those
+     * of extra.bluenostrum.exclude.
      *
      * @return list<Exclusion>
      *
@@ -165,7 +250,10 @@ final class Settings
     {
         $settings = new self($project);
 
-        $exclusions = $settings->exclusions($project->settings());
+        $exclusions = [
+            ...$settings->exclusions($project->settings()),
+            ...$settings->listed(self::SHARED_AT, $project->excluded() ?? [], $settings->shared(...)),
+        ];
 
         if ($settings->problems !== []) {
             throw InvalidSettings::of($project->file(), $settings->problems);
@@ -232,12 +320,14 @@ final class Settings
     }
 
     /**
-     * The paths of one exclusion, relative to the root, after checking each names something inside
-     * a path the run checks, strictly, that exists.
+     * The paths of one exclusion, relative to the root, after checking each lies inside the
+     * project; $resolve turns each into the paths to exclude, or none with its problem.
+     *
+     * @param Closure(string, string, string): list<string> $resolve
      *
      * @return list<string>
      */
-    private function paths(string $at, mixed $value): array
+    private function paths(string $at, mixed $value, Closure $resolve): array
     {
         $paths = [];
 
@@ -255,15 +345,7 @@ final class Settings
                 continue;
             }
 
-            $problem = $this->pathProblem($at, $path, $relative);
-
-            if ($problem !== null) {
-                $this->problems[] = $problem;
-
-                continue;
-            }
-
-            $paths[] = $relative;
+            $paths = [...$paths, ...$resolve($at, $path, $relative)];
         }
 
         return $paths;
@@ -285,16 +367,51 @@ final class Settings
         return implode('/', $segments);
     }
 
-    private function reason(string $at, mixed $reason): void
+    private function reason(string $at, mixed $reason, string $why): void
     {
         if (is_string($reason) && trim($reason) !== '') {
             return;
         }
 
-        $this->problems[] = sprintf(
-            '%s.reason must say why PHP_CodeSniffer cannot check the code there: no exclusion goes without one.',
-            $at,
-        );
+        $this->problems[] = sprintf('%s.reason must say why %s: no exclusion goes without one.', $at, $why);
+    }
+
+    /**
+     * A path of an extra.bluenostrum.phpcs exclusion as it is, when it names something inside a
+     * path the run checks, strictly, that exists; none, with its problem, when it does not.
+     *
+     * @return list<string>
+     */
+    private function scoped(string $at, string $path, string $relative): array
+    {
+        $problem = $this->pathProblem($at, $path, $relative);
+
+        if ($problem === null) {
+            return [$relative];
+        }
+
+        $this->problems[] = $problem;
+
+        return [];
+    }
+
+    /**
+     * One entry of extra.bluenostrum.exclude, its paths expanded, for every sniff; null when it is
+     * no object.
+     */
+    private function shared(string $at, mixed $entry): Exclusion|null
+    {
+        $entry = $this->entry($at, $entry, self::SHARED_FIELDS, 'paths and reason');
+
+        if ($entry === null) {
+            return null;
+        }
+
+        $paths = $this->paths($at, $entry['paths'] ?? null, $this->matched(...));
+
+        $this->reason($at, $entry['reason'] ?? null, 'the paths hold no code to check');
+
+        return new Exclusion($paths, []);
     }
 
     /**

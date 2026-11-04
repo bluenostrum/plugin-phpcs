@@ -32,8 +32,9 @@ use const JSON_THROW_ON_ERROR;
  * The project PHP_CodeSniffer runs on: its composer.json, the paths the run checks, read from it
  * (every PSR-4, PSR-0, classmap and files entry of autoload and autoload-dev, then the
  * conventional directories, each once and only if it exists and lies outside the vendor
- * directory; the same paths bluenostrum/plugin-rector analyses), and its settings under
- * extra.bluenostrum.phpcs.
+ * directory; the same paths bluenostrum/plugin-rector analyses), its settings under
+ * extra.bluenostrum.phpcs, and the paths every bluenostrum tool leaves out, under
+ * extra.bluenostrum.exclude.
  *
  * @internal Not part of the package's API; the phpcs command is.
  */
@@ -68,6 +69,14 @@ final readonly class Project
         }
 
         return new self($root, $composer, self::existing($root, $declared, self::vendor($root, $composer)));
+    }
+
+    /** What extra.bluenostrum holds under $key, or null when composer.json sets nothing there. */
+    private function bluenostrum(string $key): mixed
+    {
+        $extra = self::map($this->composer['extra'] ?? null);
+
+        return self::map($extra['bluenostrum'] ?? null)[$key] ?? null;
     }
 
     /** @return array<mixed> */
@@ -124,6 +133,15 @@ final readonly class Project
             ...self::strings($autoload['classmap'] ?? null),
             ...self::strings($autoload['files'] ?? null),
         ];
+    }
+
+    /**
+     * What extra.bluenostrum.exclude holds, the paths every bluenostrum tool leaves out, or null
+     * when composer.json sets nothing there.
+     */
+    public function excluded(): mixed
+    {
+        return $this->bluenostrum(Settings::SHARED_KEY);
     }
 
     /**
@@ -279,9 +297,7 @@ final readonly class Project
     /** What extra.bluenostrum.phpcs holds, or null when composer.json sets nothing there. */
     public function settings(): mixed
     {
-        $extra = self::map($this->composer['extra'] ?? null);
-
-        return self::map($extra['bluenostrum'] ?? null)[Settings::KEY] ?? null;
+        return $this->bluenostrum(Settings::KEY);
     }
 
     private static function slashes(string $path): string

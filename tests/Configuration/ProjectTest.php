@@ -238,6 +238,24 @@ final class ProjectTest extends TestCase
         $project->composer(['extra' => ['bluenostrum' => 'none']]);
 
         Assert::assertNull(Project::at($project->root)->settings());
+
+        Assert::assertNull(Project::at($project->root)->excluded());
+    }
+
+    #[TestDox('The shared exclusions are what extra.bluenostrum.exclude holds, or null')]
+    public function testReadsTheSharedExclusions(): void
+    {
+        $project = new TemporaryProject();
+
+        $exclude = [['paths' => ['fixtures'], 'reason' => 'Fixtures.']];
+
+        $project->composer(['extra' => ['bluenostrum' => ['exclude' => $exclude, 'phpcs' => ['exclude' => []]]]]);
+
+        Assert::assertSame($exclude, Project::at($project->root)->excluded());
+
+        $project->composer(['extra' => ['bluenostrum' => ['phpcs' => ['exclude' => []]]]]);
+
+        Assert::assertNull(Project::at($project->root)->excluded());
     }
 
     #[DataProvider('provideRootEntries')]

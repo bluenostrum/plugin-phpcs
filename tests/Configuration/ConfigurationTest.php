@@ -42,6 +42,9 @@ final class ConfigurationTest extends TestCase
             'autoload-dev' => ['psr-4' => ['Acme\\Tests\\' => 'tests/']],
             'extra' => [
                 'bluenostrum' => [
+                    'exclude' => [
+                        ['paths' => ['test-project', 'generated/*.php'], 'reason' => 'No code to check.'],
+                    ],
                     'phpcs' => [
                         'exclude' => [
                             ['paths' => ['tests/Fixture', 'src/Legacy/*'], 'reason' => 'Fixtures and generated code.'],
@@ -56,7 +59,17 @@ final class ConfigurationTest extends TestCase
             ],
         ]);
 
-        foreach (['src/Http.php', 'src/Legacy/Old.php', 'tests/Fixture/A.php', 'bin/console'] as $file) {
+        $files = [
+            'src/Http.php',
+            'src/Legacy/Old.php',
+            'tests/Fixture/A.php',
+            'bin/console',
+            'test-project/composer.json',
+            'generated/A.php',
+            'generated/B.php',
+        ];
+
+        foreach ($files as $file) {
             $project->write($file);
         }
 
@@ -70,7 +83,10 @@ final class ConfigurationTest extends TestCase
                 . "  <rule ref=\"Bluenostrum.Enums.EnumValueSnakeCase\">\n"
                 . "    <exclude-pattern>src/Http.php</exclude-pattern>\n  </rule>\n"
                 . "  <rule ref=\"Generic.Files.LineLength\">\n    <exclude-pattern>src/Http.php</exclude-pattern>\n"
-                . "  </rule>\n</ruleset>\n",
+                . "  </rule>\n"
+                . "  <exclude-pattern>test-project</exclude-pattern>\n"
+                . "  <exclude-pattern>generated/A.php</exclude-pattern>\n"
+                . "  <exclude-pattern>generated/B.php</exclude-pattern>\n</ruleset>\n",
                 $this->ruleset(),
             ),
             Configuration::for(Project::at($project->root)),
