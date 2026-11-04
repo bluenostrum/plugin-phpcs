@@ -16,6 +16,7 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 - The package's type is `composer-plugin`, no longer `phpcodesniffer-standard`: the generated file refers to the standard by path, so no installer registers it; `dealerdirect/phpcodesniffer-composer-installer` still registers Doctrine and Slevomat. `ext-dom` is a requirement, for the generated file.
 - `ProjectPaths` is `Project`, which also reads the settings.
 - The repository itself takes the other tools from the sibling plugins at 2.0, as its consumers do: the scripts and the hand-written `phpstan.neon` and `rector.php` are gone, with the sniff fixtures skipped under `extra.bluenostrum.rector` instead; its own `phpcs` and `phpcbf` scripts run the package's command on the repository itself, so the hand-written root `phpcs.xml.dist` is gone too, its fixture exclusion moved under `extra.bluenostrum.phpcs`.
+- The repository runs Psalm through `bluenostrum/plugin-psalm`: `psalm.xml` is gone, and what it added to the shared configuration lives under `extra.bluenostrum.psalm` in `composer.json`. The plugin brings Psalm 7 itself, so `vimeo/psalm` leaves `require-dev`.
 
 ### Removed
 
