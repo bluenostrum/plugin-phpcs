@@ -123,19 +123,24 @@ instead of once per tool:
 
 | Field | Holds |
 |---|---|
-| `paths` | Paths relative to the root, files or directories; a `*` matches any characters within one segment, never `/` |
+| `paths` | Paths relative to the root, files or directories; a `*` matches any characters within one segment, never `/`, and is the only wildcard (`?` and `[` are taken literally) |
 | `reason` | Why the paths hold no code to check |
 
-Each pattern is expanded against the root, and every file or directory it matches becomes an
-`<exclude-pattern>` of the ruleset, as an entry of `phpcs.exclude` without `sniffs` does; the
-shared exclusions follow those of `phpcs.exclude`. The command refuses, with every problem at
-once and beside those of `phpcs.exclude`:
+Each path is expanded against the root, and every file or directory it matches becomes an
+`<exclude-pattern>` of the ruleset, after the exclusions of `phpcs.exclude`. Unlike those, which
+PHP_CodeSniffer matches as patterns anywhere in a path, a shared one is anchored at the root and
+ends at a `/` or the path's end, case-sensitively: excluding `tests/Fixture` leaves
+`tests/FixtureTest.php`, `tests/Fixtures/` and `src/tests/Fixture` checked. The pattern holds
+the root's absolute path, which `var/` keeps out of git. The command refuses, with every problem
+at once, after those of `phpcs.exclude`:
 
 - An exclude that is no list, or an entry that is no object of `paths` and `reason`.
 - An entry without `reason`, or without `paths`, or a field it does not know.
-- A path that is absolute, climbs out with `..`, or is the root itself.
-- A path or pattern that matches nothing, or that is or matches a whole layout directory: `bin`,
-  `public`, `src` or `tests`.
+- A path that is absolute, climbs out with `..`, or is the whole project (`.`).
+- A path or pattern that matches nothing.
+- A path or pattern that covers a layout directory, `bin`, `public`, `src` or `tests`: matches
+  the directory itself, or every file and directory directly inside it, dotfiles included
+  (`src/*`, or `src/*.php` when `src/` holds only PHP files).
 
 ## What the standard enables
 

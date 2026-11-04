@@ -17,6 +17,10 @@ use PHPUnit\Framework\TestCase;
 
 use function array_replace;
 use function implode;
+use function json_encode;
+use function mkdir;
+
+use const JSON_THROW_ON_ERROR;
 
 #[CoversClass(Settings::class)]
 #[CoversClass(InvalidSettings::class)]
@@ -67,7 +71,9 @@ final class SettingsTest extends TestCase
         $files = [
             'src/A.php',
             'tests/ATest.php',
+            'tests/Fixture/C.php',
             'bin/console',
+            'bin/.keep',
             'public/index.php',
             'fixtures/a/one.php',
             'fixtures/b/two.php',
@@ -138,6 +144,10 @@ final class SettingsTest extends TestCase
         ];
 
         yield 'a path outside the checked ones' => [[self::shared(['docs'])], [['docs']]];
+
+        yield 'a pattern leaving a directory of tests/ out' => [[self::shared(['tests/*.php'])], [['tests/ATest.php']]];
+
+        yield 'a pattern leaving a dotfile of bin/ out' => [[self::shared(['bin/*'])], [['bin/console']]];
 
         yield 'every entry' => [
             [self::shared(['fixtures']), self::shared(['generated/*', 'docs'])],
@@ -377,7 +387,10 @@ final class SettingsTest extends TestCase
     public static function provideWeakenedSharedExclusions(): iterable
     {
         foreach (['a string' => 'fixtures', 'a map' => ['first' => self::shared(['fixtures'])]] as $name => $exclude) {
-            yield 'exclusions that are ' . $name => [$exclude, [self::SHARED . ' must be a list of exclusions.']];
+            yield 'exclusions that are ' . $name => [
+                $exclude,
+                [self::SHARED . ' must be a list of exclusions, each an object of paths and reason.'],
+            ];
         }
 
         foreach (['a string' => 'fixtures', 'an empty list' => [], 'a list' => ['fixtures']] as $name => $entry) {
@@ -415,12 +428,22 @@ final class SettingsTest extends TestCase
             ];
         }
 
-        foreach (['/fixtures', '../fixtures', 'fixtures/../..', '.', './', 'fixtures/..'] as $path) {
+        foreach (['/fixtures', '../fixtures', 'fixtures/../..', 'fixtures/..'] as $path) {
             yield 'the path ' . $path => [
                 [self::shared([$path])],
                 [
                     self::SHARED . '[0].paths holds "' . $path . '", which is no path inside the project: name one'
                     . ' relative to the root, without "..".',
+                ],
+            ];
+        }
+
+        foreach (['.', './'] as $path) {
+            yield 'the root ' . $path => [
+                [self::shared([$path])],
+                [
+                    self::SHARED . '[0].paths holds "' . $path . '", which is the whole project: name the files or'
+                    . ' directories in it that hold no code to check.',
                 ],
             ];
         }
@@ -432,7 +455,15 @@ final class SettingsTest extends TestCase
             ];
         }
 
-        $layout = ['src' => ['src'], './tests/' => ['tests'], 'bin' => ['bin'], 'publi*' => ['public']];
+        $layout = [
+            'src' => ['src'],
+            './tests/' => ['tests'],
+            'bin' => ['bin'],
+            'publi*' => ['public'],
+            'src/*' => ['src'],
+            'src/*.php' => ['src'],
+            'tests/*' => ['tests'],
+        ];
 
         foreach ([...$layout, '*' => ['bin', 'public', 'src', 'tests']] as $path => $directories) {
             $problems = [];
@@ -476,6 +507,46 @@ final class SettingsTest extends TestCase
     private static function shared(array $paths): array
     {
         return ['paths' => $paths, 'reason' => 'No code to check.'];
+    }
+
+    #[TestDox('An empty layout directory is covered by no shared exclusion')]
+    public function testLeavesAnEmptyLayoutDirectoryUncovered(): void
+    {
+        $directory = new TemporaryProject();
+
+        $directory->composer(['extra' => ['bluenostrum' => ['exclude' => [self::shared(['fixtures'])]]]]);
+
+        $directory->write('fixtures/A.php');
+
+        mkdir($directory->root . '/public');
+
+        Assert::assertEquals(
+            [new Exclusion(['fixtures'], [], literal: true)],
+            Settings::of(Project::at($directory->root)),
+        );
+    }
+
+    #[TestDox('The root of a shared exclusion is matched literally, its "*", "?" and "[" no wildcards')]
+    public function testMatchesTheRootLiterally(): void
+    {
+        $directory = new TemporaryProject();
+
+        foreach (['a*b?c[d]', 'aZZb?c[d]', 'a*bZc[d]', 'a*b?cd'] as $root) {
+            $directory->write($root . '/fixtures/A.php');
+        }
+
+        $directory->write(
+            'a*b?c[d]/composer.json',
+            json_encode(
+                ['extra' => ['bluenostrum' => ['exclude' => [self::shared(['fixtures'])]]]],
+                JSON_THROW_ON_ERROR,
+            ),
+        );
+
+        Assert::assertEquals(
+            [new Exclusion(['fixtures'], [], literal: true)],
+            Settings::of(Project::at($directory->root . '/a*b?c[d]')),
+        );
     }
 
     /** @param list<string> $problems */
@@ -537,7 +608,7 @@ final class SettingsTest extends TestCase
         $expected = [];
 
         foreach ($exclusions as [$paths, $sniffs]) {
-            $expected[] = new Exclusion($paths, $sniffs);
+            $expected[] = new Exclusion($paths, $sniffs, literal: false);
         }
 
         Assert::assertEquals($expected, Settings::of($this->project($directory, $settings)));
@@ -553,7 +624,7 @@ final class SettingsTest extends TestCase
         $expected = [];
 
         foreach ($exclusions as $paths) {
-            $expected[] = new Exclusion($paths, []);
+            $expected[] = new Exclusion($paths, [], literal: true);
         }
 
         Assert::assertEquals($expected, Settings::of($this->layout($directory, $exclude)));
@@ -571,7 +642,10 @@ final class SettingsTest extends TestCase
         );
 
         Assert::assertEquals(
-            [new Exclusion(['src/A.php'], ['Generic.Files.LineLength']), new Exclusion(['fixtures'], [])],
+            [
+                new Exclusion(['src/A.php'], ['Generic.Files.LineLength'], literal: false),
+                new Exclusion(['fixtures'], [], literal: true),
+            ],
             Settings::of($project),
         );
     }

@@ -9,11 +9,16 @@ use DOMDocument;
 use DOMElement;
 use RuntimeException;
 
+use function array_map;
 use function dirname;
 use function file_put_contents;
+use function implode;
 use function is_dir;
 use function mkdir;
+use function ord;
 use function sprintf;
+use function str_contains;
+use function str_split;
 use function str_starts_with;
 use function strlen;
 use function substr;
@@ -34,6 +39,28 @@ final readonly class Configuration
 
     /** The way from the file's directory to the root, where the checked paths are relative to. */
     private const string UP = '../';
+
+    /** What an anchored exclude-pattern writes as it is: nothing a regular expression or PHP_CodeSniffer reads. */
+    private const string LITERAL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_/-';
+
+    /**
+     * An exclude-pattern matching the file or directory $path under $root and what lies under it,
+     * nothing else: PHP_CodeSniffer matches the pattern as a case-insensitive regular expression,
+     * "*" made ".*", anywhere in a file's absolute path, so the pattern turns case sensitivity
+     * back on, starts at the root, ends at a separator or the path's end, and writes every
+     * character but a letter, digit, "_", "-" or "/" as its byte's \xHH escape.
+     */
+    private static function anchored(string $root, string $path): string
+    {
+        $escaped = array_map(
+            static fn (string $character): string => str_contains(self::LITERAL, $character)
+                ? $character
+                : sprintf('\x%02x', ord($character[0])),
+            str_split($root . '/' . $path),
+        );
+
+        return sprintf('(?-i)^%s(?=/|$)', implode('', $escaped));
+    }
 
     /** @param array<string, string> $attributes */
     private static function element(
@@ -61,13 +88,19 @@ final readonly class Configuration
 
     /**
      * An exclusion as PHP_CodeSniffer reads it: an exclude-pattern of the ruleset for every sniff,
-     * or one under each sniff it names.
+     * anchored at $root when its paths are literal, or one under each sniff it names.
      */
-    private static function exclude(DOMDocument $document, DOMElement $ruleset, Exclusion $exclusion): void
-    {
+    private static function exclude(
+        DOMDocument $document,
+        DOMElement $ruleset,
+        Exclusion $exclusion,
+        string $root,
+    ): void {
         if ($exclusion->sniffs === []) {
             foreach ($exclusion->paths as $path) {
-                $ruleset->appendChild(self::element($document, 'exclude-pattern', [], $path));
+                $pattern = $exclusion->literal ? self::anchored($root, $path) : $path;
+
+                $ruleset->appendChild(self::element($document, 'exclude-pattern', [], $pattern));
             }
         }
 
@@ -113,7 +146,7 @@ final readonly class Configuration
         }
 
         foreach ($exclusions as $exclusion) {
-            self::exclude($document, $ruleset, $exclusion);
+            self::exclude($document, $ruleset, $exclusion, $project->root);
         }
 
         return (string) $document->saveXML();

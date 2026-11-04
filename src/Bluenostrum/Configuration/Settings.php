@@ -6,8 +6,10 @@ namespace Bluenostrum\Configuration;
 
 use Closure;
 
+use function array_all;
 use function array_any;
-use function array_intersect;
+use function array_diff;
+use function array_filter;
 use function array_is_list;
 use function array_keys;
 use function array_map;
@@ -17,8 +19,10 @@ use function glob;
 use function implode;
 use function in_array;
 use function is_array;
+use function is_dir;
 use function is_string;
 use function preg_match;
+use function scandir;
 use function sprintf;
 use function str_starts_with;
 use function strlen;
@@ -35,8 +39,8 @@ use function trim;
  *
  * Then the paths of extra.bluenostrum.exclude, which every bluenostrum tool leaves out as no code
  * to check, each excluded from every sniff: an entry names a reason and the paths, a "*" matching
- * within one segment, each expanding to files or directories that exist, never the root or a whole
- * layout directory.
+ * within one segment, each expanding to files or directories that exist, never the root nor all of
+ * a layout directory: the directory itself, or every entry directly inside it.
  *
  * @internal Not part of the package's API; the phpcs command is.
  */
@@ -85,6 +89,30 @@ final class Settings
     }
 
     /**
+     * Whether $matches, relative to the root, cover the layout directory $directory: hold it, or
+     * every file and directory directly inside it, dotfiles included, when it holds any.
+     *
+     * @param list<string> $matches
+     */
+    private function covers(array $matches, string $directory): bool
+    {
+        if (in_array($directory, $matches, true)) {
+            return true;
+        }
+
+        $absolute = $this->project->root . '/' . $directory;
+
+        $listing = is_dir($absolute) ? scandir($absolute) : false;
+
+        $entries = $listing === false ? [] : array_diff($listing, ['.', '..']);
+
+        return $entries !== [] && array_all(
+            $entries,
+            static fn (string $entry): bool => in_array($directory . '/' . $entry, $matches, true),
+        );
+    }
+
+    /**
      * $entry as an object of $fields, which $holds names, with a problem for every other field it
      * holds; null, with a problem, when it is no object.
      *
@@ -129,7 +157,7 @@ final class Settings
 
         $this->reason($at, $entry['reason'] ?? null, 'PHP_CodeSniffer cannot check the code there');
 
-        return new Exclusion($paths, $sniffs);
+        return new Exclusion($paths, $sniffs, literal: false);
     }
 
     /** @return list<Exclusion> */
@@ -159,7 +187,54 @@ final class Settings
             $this->problems[] = sprintf('%s.%s is no setting: the only one is "exclude".', self::AT, $key);
         }
 
-        return $this->listed(self::AT . '.exclude', $settings['exclude'] ?? [], $this->exclusion(...));
+        return $this->listed(
+            self::AT . '.exclude',
+            $settings['exclude'] ?? [],
+            'a list of exclusions',
+            $this->exclusion(...),
+        );
+    }
+
+    /**
+     * The files and directories $relative, below the root, matches, relative to the root and
+     * sorted; none, with a problem, when it matches nothing or covers a layout directory.
+     *
+     * @return list<string>
+     */
+    private function expanded(string $at, string $path, string $relative): array
+    {
+        $root = $this->project->root;
+
+        $found = glob(
+            strtr($root, ['*' => '\*', '?' => '\?', '[' => '\['])
+            . '/' . strtr($relative, ['?' => '\?', '[' => '\[']),
+        );
+
+        $matches = array_map(
+            static fn (string $match): string => substr($match, strlen($root) + 1),
+            $found === false ? [] : $found,
+        );
+
+        if ($matches === []) {
+            $this->problems[] = sprintf('%s.paths holds "%s", which matches nothing.', $at, $path);
+        }
+
+        $layout = array_filter(
+            self::LAYOUT,
+            fn (string $directory): bool => $this->covers($matches, $directory),
+        );
+
+        foreach ($layout as $directory) {
+            $this->problems[] = sprintf(
+                '%s.paths holds "%s", which covers all of %s/: '
+                . 'name the files or directories inside it that hold no code to check.',
+                $at,
+                $path,
+                $directory,
+            );
+        }
+
+        return $layout === [] ? $matches : [];
     }
 
     /** Whether $relative lies strictly inside a path the run checks: below it, never being it. */
@@ -172,16 +247,17 @@ final class Settings
     }
 
     /**
-     * The exclusions $entries list at $at, each made by $exclusion from its location and value.
+     * The exclusions $entries list at $at, each made by $exclusion from its location and value;
+     * none, with a problem saying they must be $list, when they are no list.
      *
      * @param Closure(string, mixed): (Exclusion|null) $exclusion
      *
      * @return list<Exclusion>
      */
-    private function listed(string $at, mixed $entries, Closure $exclusion): array
+    private function listed(string $at, mixed $entries, string $list, Closure $exclusion): array
     {
         if (! is_array($entries) || ! array_is_list($entries)) {
-            $this->problems[] = sprintf('%s must be a list of exclusions.', $at);
+            $this->problems[] = sprintf('%s must be %s.', $at, $list);
 
             return [];
         }
@@ -203,39 +279,26 @@ final class Settings
 
     /**
      * The files and directories $relative, a path or a pattern of the shared exclude list, matches
-     * under the root, relative to it and sorted; none, with a problem, when it matches nothing or
-     * a whole layout directory. A "*" matches within one segment; "?" and "[" are taken literally.
+     * under the root, relative to it and sorted; none, with a problem, when it is the root, matches
+     * nothing or covers a layout directory. A "*" matches within one segment; "?" and "[" are taken
+     * literally, and the root's "*", "?" and "[" too.
      *
      * @return list<string>
      */
     private function matched(string $at, string $path, string $relative): array
     {
-        $root = $this->project->root;
+        if ($relative !== '') {
+            return $this->expanded($at, $path, $relative);
+        }
 
-        $found = glob(strtr($root . '/' . $relative, ['?' => '\?', '[' => '\[']));
-
-        $matches = array_map(
-            static fn (string $match): string => substr($match, strlen($root) + 1),
-            $found === false ? [] : $found,
+        $this->problems[] = sprintf(
+            '%s.paths holds "%s", which is the whole project: '
+            . 'name the files or directories in it that hold no code to check.',
+            $at,
+            $path,
         );
 
-        if ($matches === []) {
-            $this->problems[] = sprintf('%s.paths holds "%s", which matches nothing.', $at, $path);
-        }
-
-        $layout = array_intersect($matches, self::LAYOUT);
-
-        foreach ($layout as $directory) {
-            $this->problems[] = sprintf(
-                '%s.paths holds "%s", which covers all of %s/: '
-                . 'name the files or directories inside it that hold no code to check.',
-                $at,
-                $path,
-                $directory,
-            );
-        }
-
-        return $layout === [] ? $matches : [];
+        return [];
     }
 
     /**
@@ -252,7 +315,12 @@ final class Settings
 
         $exclusions = [
             ...$settings->exclusions($project->settings()),
-            ...$settings->listed(self::SHARED_AT, $project->excluded() ?? [], $settings->shared(...)),
+            ...$settings->listed(
+                self::SHARED_AT,
+                $project->excluded() ?? [],
+                'a list of exclusions, each an object of paths and reason',
+                $settings->shared(...),
+            ),
         ];
 
         if ($settings->problems !== []) {
@@ -260,6 +328,23 @@ final class Settings
         }
 
         return $exclusions;
+    }
+
+    /**
+     * Records that $path is no path inside the project, absolute or climbing out of it.
+     *
+     * @return list<string> none
+     */
+    private function outside(string $at, string $path): array
+    {
+        $this->problems[] = sprintf(
+            '%s.paths holds "%s", which is no path inside the project: '
+            . 'name one relative to the root, without "..".',
+            $at,
+            $path,
+        );
+
+        return [];
     }
 
     /**
@@ -320,8 +405,9 @@ final class Settings
     }
 
     /**
-     * The paths of one exclusion, relative to the root, after checking each lies inside the
-     * project; $resolve turns each into the paths to exclude, or none with its problem.
+     * The paths of one exclusion, relative to the root, "" for the root itself, after checking
+     * each lies inside the project; $resolve turns each into the paths to exclude, or none with
+     * its problem.
      *
      * @param Closure(string, string, string): list<string> $resolve
      *
@@ -334,18 +420,10 @@ final class Settings
         foreach ($this->strings($at, 'paths', $value) as $path) {
             $relative = Project::relative($path);
 
-            if ($relative === null || $relative === '') {
-                $this->problems[] = sprintf(
-                    '%s.paths holds "%s", which is no path inside the project: '
-                    . 'name one relative to the root, without "..".',
-                    $at,
-                    $path,
-                );
-
-                continue;
-            }
-
-            $paths = [...$paths, ...$resolve($at, $path, $relative)];
+            $paths = [
+                ...$paths,
+                ...($relative === null ? $this->outside($at, $path) : $resolve($at, $path, $relative)),
+            ];
         }
 
         return $paths;
@@ -378,12 +456,17 @@ final class Settings
 
     /**
      * A path of an extra.bluenostrum.phpcs exclusion as it is, when it names something inside a
-     * path the run checks, strictly, that exists; none, with its problem, when it does not.
+     * path the run checks, strictly, that exists; none, with its problem, when it does not, the
+     * root being no path inside the project.
      *
      * @return list<string>
      */
     private function scoped(string $at, string $path, string $relative): array
     {
+        if ($relative === '') {
+            return $this->outside($at, $path);
+        }
+
         $problem = $this->pathProblem($at, $path, $relative);
 
         if ($problem === null) {
@@ -411,7 +494,7 @@ final class Settings
 
         $this->reason($at, $entry['reason'] ?? null, 'the paths hold no code to check');
 
-        return new Exclusion($paths, []);
+        return new Exclusion($paths, [], literal: true);
     }
 
     /**

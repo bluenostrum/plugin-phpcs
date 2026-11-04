@@ -9,6 +9,9 @@ use Bluenostrum\Configuration\InvalidSettings;
 use Bluenostrum\Configuration\Project;
 use Bluenostrum\Standard;
 use Bluenostrum\Tests\TemporaryProject;
+use PHP_CodeSniffer\Config;
+use PHP_CodeSniffer\Files\FileList;
+use PHP_CodeSniffer\Ruleset;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -17,10 +20,16 @@ use PHPUnit\Framework\TestCase;
 use function dirname;
 use function file_get_contents;
 use function file_put_contents;
+use function json_encode;
 use function mkdir;
 use function rmdir;
+use function sort;
 use function sprintf;
+use function strlen;
+use function substr;
 use function unlink;
+
+use const JSON_THROW_ON_ERROR;
 
 #[CoversClass(Configuration::class)]
 #[CoversClass(Standard::class)]
@@ -76,7 +85,7 @@ final class ConfigurationTest extends TestCase
         Assert::assertSame(
             sprintf(
                 "<?xml version=\"1.0\"?>\n<ruleset name=\"project\">\n  <arg value=\"p\"/>\n"
-                . "  <arg name=\"report\" value=\"full\"/>\n  <rule ref=\"%s\"/>\n"
+                . "  <arg name=\"report\" value=\"full\"/>\n  <rule ref=\"%1\$s\"/>\n"
                 . "  <file>../src</file>\n  <file>../tests</file>\n  <file>../bin</file>\n"
                 . "  <exclude-pattern>tests/Fixture</exclude-pattern>\n"
                 . "  <exclude-pattern>src/Legacy/*</exclude-pattern>\n"
@@ -84,12 +93,71 @@ final class ConfigurationTest extends TestCase
                 . "    <exclude-pattern>src/Http.php</exclude-pattern>\n  </rule>\n"
                 . "  <rule ref=\"Generic.Files.LineLength\">\n    <exclude-pattern>src/Http.php</exclude-pattern>\n"
                 . "  </rule>\n"
-                . "  <exclude-pattern>test-project</exclude-pattern>\n"
-                . "  <exclude-pattern>generated/A.php</exclude-pattern>\n"
-                . "  <exclude-pattern>generated/B.php</exclude-pattern>\n</ruleset>\n",
+                . "  <exclude-pattern>(?-i)^%2\$s/test-project(?=/|\$)</exclude-pattern>\n"
+                . "  <exclude-pattern>(?-i)^%2\$s/generated/A\\x2ephp(?=/|\$)</exclude-pattern>\n"
+                . "  <exclude-pattern>(?-i)^%2\$s/generated/B\\x2ephp(?=/|\$)</exclude-pattern>\n</ruleset>\n",
                 $this->ruleset(),
+                $project->root,
             ),
             Configuration::for(Project::at($project->root)),
+        );
+    }
+
+    #[TestDox('PHP_CodeSniffer leaves out each path of a shared exclusion and what lies under it, nothing else')]
+    public function testLeavesOutTheSharedExclusionsOnly(): void
+    {
+        $directory = new TemporaryProject();
+
+        $root = 'a(b*';
+
+        $files = [
+            'src/A.php',
+            'src/Generated.php',
+            'src/GeneratedTest.php',
+            'src/tests/Fixture/A.php',
+            'tests/ATest.php',
+            'tests/Fixture/A.php',
+            'tests/Fixture/Deep/B.php',
+            'tests/FixtureTest.php',
+            'tests/Fixtures/C.php',
+            'tests/fixture/D.php',
+        ];
+
+        foreach ($files as $file) {
+            $directory->write($root . '/' . $file);
+        }
+
+        $exclude = [['paths' => ['tests/Fixture', 'src/Generated.php'], 'reason' => 'No code to check.']];
+
+        $directory->write($root . '/composer.json', json_encode([
+            'autoload' => ['psr-4' => ['Acme\\' => 'src/']],
+            'autoload-dev' => ['psr-4' => ['Acme\\Tests\\' => 'tests/']],
+            'extra' => ['bluenostrum' => ['exclude' => $exclude]],
+        ], JSON_THROW_ON_ERROR));
+
+        $project = Project::at($directory->root . '/' . $root);
+
+        $config = new Config(['--standard=' . Configuration::write($project)]);
+
+        $checked = [];
+
+        foreach (new FileList($config, new Ruleset($config)) as $file) {
+            $checked[] = substr($file->getFilename(), strlen($project->root) + 1);
+        }
+
+        sort($checked);
+
+        Assert::assertSame(
+            [
+                'src/A.php',
+                'src/GeneratedTest.php',
+                'src/tests/Fixture/A.php',
+                'tests/ATest.php',
+                'tests/FixtureTest.php',
+                'tests/Fixtures/C.php',
+                'tests/fixture/D.php',
+            ],
+            $checked,
         );
     }
 
