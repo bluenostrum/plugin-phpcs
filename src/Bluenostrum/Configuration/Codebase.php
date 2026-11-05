@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Bluenostrum\Configuration;
 
 use Bluenostrum\Composer\Project;
+use Bluenostrum\Composer\Values;
 use RuntimeException;
 
 use function array_map;
@@ -13,9 +14,7 @@ use function array_values;
 use function explode;
 use function file_exists;
 use function implode;
-use function is_array;
 use function is_readable;
-use function is_string;
 use function rtrim;
 use function sprintf;
 use function str_repeat;
@@ -66,7 +65,7 @@ final readonly class Codebase
         $declared = [];
 
         foreach (['autoload', 'autoload-dev'] as $section) {
-            $declared = [...$declared, ...self::declared(self::map($composer[$section] ?? null))];
+            $declared = [...$declared, ...self::declared(Values::map($composer[$section] ?? null))];
         }
 
         return new self($project, self::existing($root, $declared, self::vendor($root, $composer)));
@@ -84,9 +83,9 @@ final readonly class Codebase
         $declared = [];
 
         foreach (['psr-4', 'psr-0'] as $standard) {
-            $namespaces = self::map($autoload[$standard] ?? null);
+            $namespaces = Values::map($autoload[$standard] ?? null);
 
-            foreach (array_map(self::strings(...), $namespaces) as $directories) {
+            foreach (array_map(Values::strings(...), $namespaces) as $directories) {
                 foreach ($directories as $directory) {
                     $declared[] = $directory;
                 }
@@ -95,8 +94,8 @@ final readonly class Codebase
 
         return [
             ...$declared,
-            ...self::strings($autoload['classmap'] ?? null),
-            ...self::strings($autoload['files'] ?? null),
+            ...Values::strings($autoload['classmap'] ?? null),
+            ...Values::strings($autoload['files'] ?? null),
         ];
     }
 
@@ -124,12 +123,6 @@ final readonly class Codebase
         }
 
         return array_values($paths);
-    }
-
-    /** @return array<mixed> the value when it is an array, else none */
-    private static function map(mixed $value): array
-    {
-        return is_array($value) ? $value : [];
     }
 
     /**
@@ -219,31 +212,6 @@ final readonly class Codebase
     }
 
     /**
-     * The value when it is a string, its string items when it is an array, else none, so
-     * an entry of an unexpected shape is ignored rather than fatal.
-     *
-     * @return list<string>
-     */
-    private static function strings(mixed $value): array
-    {
-        if (is_string($value)) {
-            return [$value];
-        }
-
-        $strings = [];
-
-        foreach (self::map($value) as $item) {
-            if (! is_string($item)) {
-                continue;
-            }
-
-            $strings[] = $item;
-        }
-
-        return $strings;
-    }
-
-    /**
      * Composer's vendor directory under $root: config.vendor-dir, "vendor" by default. Unlike
      * Project::vendor(), an absolute directory or one beside the root is honoured, and one
      * reaching the root is refused, so no checked path inside it slips in.
@@ -252,7 +220,7 @@ final readonly class Codebase
      */
     private static function vendor(string $root, array $composer): string
     {
-        $configured = self::strings(self::map($composer['config'] ?? null)['vendor-dir'] ?? null);
+        $configured = Values::strings(Values::map($composer['config'] ?? null)['vendor-dir'] ?? null);
 
         return self::resolve($root, $configured[0] ?? 'vendor');
     }
