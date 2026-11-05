@@ -9,6 +9,8 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-11-05
+
 ### Changed
 
 - The package requires `bluenostrum/plugin-composer` and reads the project through it: `composer.json`, the settings problems and `extra.bluenostrum.exclude` come from the one copy every tool plugin shares, in place of this package's own `Project` reading and `InvalidSettings` and its own validation of the shared exclusions. Every message stays as it was, and so do the paths `composer phpcs` checks and the `var/phpcs.xml.dist` it writes.
@@ -72,7 +74,8 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 - The sniffs read the token stack through the internal `Bluenostrum\Helpers\TokenStack`, which checks the type of every token field it reads, so a malformed token raises an `UnexpectedValueException` or `OutOfBoundsException` instead of being read as `null`. What the sniffs report and fix is unchanged.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.0...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.1...HEAD
+[2.1.1]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.0...2.1.1
 [2.1.0]: https://github.com/bluenostrum/plugin-phpcs/compare/2.0.0...2.1.0
 [2.0.0]: https://github.com/bluenostrum/plugin-phpcs/compare/1.14.0...2.0.0
 [1.14.0]: https://github.com/bluenostrum/plugin-phpcs/compare/1.13.0...1.14.0
