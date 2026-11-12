@@ -36,6 +36,12 @@ use const PHP_BINARY;
 )]
 final class PhpcsCommand extends BaseCommand
 {
+    /** @param ProcessExecutor|null $executor What runs the tool; Composer's own, writing to the IO, when null. */
+    public function __construct(private readonly ProcessExecutor|null $executor = null)
+    {
+        parent::__construct();
+    }
+
     /** The executable under Composer's bin directory. */
     private function binary(mixed $binDir, string $name): string
     {
@@ -63,8 +69,8 @@ final class PhpcsCommand extends BaseCommand
 
         try {
             Configuration::write(Codebase::at((string) getcwd()));
-        } catch (InvalidSettings | RuntimeException $exception) {
-            $this->getIO()->writeError($exception->getMessage());
+        } catch (RuntimeException $runtimeException) {
+            $this->getIO()->writeError($runtimeException->getMessage());
 
             return Command::INVALID;
         }
@@ -77,6 +83,6 @@ final class PhpcsCommand extends BaseCommand
             $command = [...$command, '-s', '--colors', '--cache'];
         }
 
-        return new ProcessExecutor($this->getIO())->executeTty($command);
+        return ($this->executor ?? new ProcessExecutor($this->getIO()))->executeTty($command);
     }
 }

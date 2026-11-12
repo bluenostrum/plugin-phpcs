@@ -6,23 +6,33 @@ namespace Bluenostrum\Tests\Composer;
 
 use Bluenostrum\Composer\PhpcsCommand;
 use Bluenostrum\Tests\TemporaryProject;
+use Composer\Console\Application;
+use Composer\Factory;
+use Composer\IO\BufferIO;
+use Composer\Util\Platform;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Process\Process;
+use Symfony\Component\Console\Tester\CommandTester;
 
+use function chdir;
 use function dirname;
 use function file_get_contents;
+use function getcwd;
+use function mkdir;
+use function restore_error_handler;
+use function set_error_handler;
 use function sprintf;
 use function symlink;
 
+use const E_WARNING;
 use const PHP_BINARY;
 
 /**
  * Each test lays a project out the way a consumer installs the package, borrowing this
- * repository's vendor/bin and autoloader, and runs the command from its root through
- * tests/Composer/run.php, as "composer phpcs" runs it.
+ * repository's vendor/bin and autoloader, and runs the command in this process from its root, as
+ * "composer phpcs" runs it, and PHP_CodeSniffer with it in a child process.
  */
 #[CoversClass(PhpcsCommand::class)]
 final class PhpcsCommandTest extends TestCase
@@ -35,18 +45,44 @@ final class PhpcsCommandTest extends TestCase
         . "    public function run(): int\n    {\n        \$a = 1;\n\n        \$b = 2;\n\n        return \$a + \$b;\n"
         . "    }\n}\n";
 
-    /** @param list<string> $arguments */
-    private function phpcs(TemporaryProject $project, array $arguments): Process
+    /**
+     * Runs the command from the project's root in this process, as Composer would with the plugin
+     * installed, under XDEBUG_MODE=coverage as a run under coverage would be, the tool's command
+     * lines and output captured, and XDEBUG_MODE restored after it.
+     *
+     * @param array<string, true> $options
+     */
+    private function phpcs(TemporaryProject $project, array $options = []): Ran
     {
-        $process = new Process(
-            [PHP_BINARY, __DIR__ . '/run.php', 'phpcs', '--no-ansi', ...$arguments],
-            $project->root,
-            ['COMPOSER' => false, 'XDEBUG_MODE' => 'off'],
-        );
+        $executor = new CapturingExecutor();
 
-        $process->run();
+        $command = new PhpcsCommand($executor);
 
-        return $process;
+        $io = new BufferIO();
+
+        $command->setApplication(new Application());
+
+        $command->setIO($io);
+
+        $command->setComposer(Factory::create($io, $project->root . '/composer.json', true, true));
+
+        $directory = getcwd();
+
+        $mode = Platform::getEnv('XDEBUG_MODE');
+
+        Platform::putEnv('XDEBUG_MODE', 'coverage');
+
+        chdir($project->root);
+
+        try {
+            $status = new CommandTester($command)->execute($options);
+        } finally {
+            chdir($directory === false ? '/' : $directory);
+
+            $mode === false ? Platform::clearEnv('XDEBUG_MODE') : Platform::putEnv('XDEBUG_MODE', $mode);
+        }
+
+        return new Ran($status, $executor->commands, $executor->xdebugMode, $executor->output, $io->getOutput());
     }
 
     /**
@@ -85,9 +121,24 @@ final class PhpcsCommandTest extends TestCase
     {
         $project = $this->project();
 
-        $process = $this->phpcs($project, ['--fix']);
+        $ran = $this->phpcs($project, ['--fix' => true]);
 
-        Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+        Assert::assertSame(0, $ran->status, $ran->tool . $ran->messages);
+
+        Assert::assertSame(
+            [
+                [
+                    PHP_BINARY,
+                    '-d',
+                    'memory_limit=2G',
+                    $project->root . '/vendor/bin/phpcbf',
+                    '--standard=var/phpcs.xml.dist',
+                ],
+            ],
+            $ran->commands,
+        );
+
+        Assert::assertSame('off', $ran->xdebugMode);
 
         Assert::assertSame(self::SPACED, file_get_contents($project->root . '/src/A.php'));
     }
@@ -105,9 +156,31 @@ final class PhpcsCommandTest extends TestCase
             ],
         ]);
 
-        $process = $this->phpcs($project, []);
+        $ran = $this->phpcs($project);
 
-        Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+        Assert::assertSame(0, $ran->status, $ran->tool . $ran->messages);
+    }
+
+    #[TestDox('fails without running PHP_CodeSniffer when var/phpcs.xml.dist cannot be written')]
+    public function testRefusesAnUnwritableConfiguration(): void
+    {
+        $project = $this->project();
+
+        mkdir($project->root . '/var/phpcs.xml.dist', recursive: true);
+
+        set_error_handler(static fn (): bool => true, E_WARNING);
+
+        try {
+            $ran = $this->phpcs($project);
+        } finally {
+            restore_error_handler();
+        }
+
+        Assert::assertSame(2, $ran->status);
+
+        Assert::assertSame(sprintf("Could not write %s/var/phpcs.xml.dist.\n", $project->root), $ran->messages);
+
+        Assert::assertSame([], $ran->commands);
     }
 
     #[TestDox('fails without running PHP_CodeSniffer, writing nothing, when the settings would weaken the standard')]
@@ -115,18 +188,20 @@ final class PhpcsCommandTest extends TestCase
     {
         $project = $this->project(['exclude' => [['paths' => ['src'], 'reason' => 'All of it.']]]);
 
-        $process = $this->phpcs($project, ['--fix']);
+        $ran = $this->phpcs($project, ['--fix' => true]);
 
-        Assert::assertSame(2, $process->getExitCode());
+        Assert::assertSame(2, $ran->status);
 
-        Assert::assertStringContainsString(
+        Assert::assertSame(
             $project->root . "/composer.json weakens the PHP_CodeSniffer configuration:\n"
             . '- extra.bluenostrum.phpcs.exclude[0].paths holds "src", which covers all of src/: name the files or'
             . " directories inside it that need the exclusion.\n",
-            $process->getErrorOutput(),
+            $ran->messages,
         );
 
         Assert::assertFileDoesNotExist($project->root . '/var/phpcs.xml.dist');
+
+        Assert::assertSame([], $ran->commands);
 
         Assert::assertSame(self::UNSPACED, file_get_contents($project->root . '/src/A.php'));
     }
@@ -136,14 +211,32 @@ final class PhpcsCommandTest extends TestCase
     {
         $project = $this->project();
 
-        $process = $this->phpcs($project, []);
+        $ran = $this->phpcs($project);
 
-        Assert::assertNotSame(0, $process->getExitCode());
+        Assert::assertNotSame(0, $ran->status);
 
         Assert::assertStringContainsString(
             'Bluenostrum.Formatting.StatementSpacing.BlankLineAfter',
-            $process->getOutput(),
+            $ran->tool,
         );
+
+        Assert::assertSame(
+            [
+                [
+                    PHP_BINARY,
+                    '-d',
+                    'memory_limit=2G',
+                    $project->root . '/vendor/bin/phpcs',
+                    '--standard=var/phpcs.xml.dist',
+                    '-s',
+                    '--colors',
+                    '--cache',
+                ],
+            ],
+            $ran->commands,
+        );
+
+        Assert::assertSame('off', $ran->xdebugMode);
 
         Assert::assertFileExists($project->root . '/var/phpcs.xml.dist');
 
@@ -155,13 +248,14 @@ final class PhpcsCommandTest extends TestCase
     {
         $project = $this->project(installed: false);
 
-        $process = $this->phpcs($project, []);
+        $ran = $this->phpcs($project);
 
-        Assert::assertSame(1, $process->getExitCode());
+        Assert::assertSame(1, $ran->status);
 
-        Assert::assertStringContainsString(
-            'vendor/bin/phpcs is missing: run composer install.',
-            $process->getErrorOutput(),
-        );
+        Assert::assertSame($project->root . "/vendor/bin/phpcs is missing: run composer install.\n", $ran->messages);
+
+        Assert::assertSame([], $ran->commands);
+
+        Assert::assertFileDoesNotExist($project->root . '/var/phpcs.xml.dist');
     }
 }
