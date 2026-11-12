@@ -9,6 +9,8 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-11-12
+
 ### Changed
 
 - `composer phpcs` takes an optional `ProcessExecutor`, so a test runs it in process and reads PHP_CodeSniffer's output; Composer's own runs the tool otherwise. The command's tests run in process, since coverage follows no child process, and the package is covered to the line under the `composer coverage` of `bluenostrum/plugin-phpunit` 1.2, which `composer ci` runs.
@@ -85,7 +87,8 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 - The sniffs read the token stack through the internal `Bluenostrum\Helpers\TokenStack`, which checks the type of every token field it reads, so a malformed token raises an `UnexpectedValueException` or `OutOfBoundsException` instead of being read as `null`. What the sniffs report and fix is unchanged.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.1...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.2...HEAD
+[2.1.2]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.1...2.1.2
 [2.1.1]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.0...2.1.1
 [2.1.0]: https://github.com/bluenostrum/plugin-phpcs/compare/2.0.0...2.1.0
 [2.0.0]: https://github.com/bluenostrum/plugin-phpcs/compare/1.14.0...2.0.0
