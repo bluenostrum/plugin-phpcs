@@ -100,6 +100,18 @@ final class EnumCaseUppercaseSniffTest extends TestCase
         Assert::assertSame([], $errors);
     }
 
+    #[TestDox('A case without a name is left alone')]
+    public function testNamelessCaseIsLeftAlone(): void
+    {
+        Assert::assertSame(['Enum case "low" must be UPPERCASE.'], $this->collectErrors('NamelessCase.inc', 'message'));
+    }
+
+    #[TestDox('No errors for an enum whose body is never closed')]
+    public function testUnfinishedEnumProducesNoErrors(): void
+    {
+        Assert::assertSame([], $this->getErrorsForFixture('UnfinishedEnum.inc'));
+    }
+
     #[TestDox('One error per non-uppercase case')]
     public function testWrongCasesProduceErrors(): void
     {

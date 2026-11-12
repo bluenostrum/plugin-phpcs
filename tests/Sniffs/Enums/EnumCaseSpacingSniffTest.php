@@ -36,6 +36,8 @@ final class EnumCaseSpacingSniffTest extends TestCase
     {
         yield 'one blank line between cases' => ['Correct.inc'];
         yield 'single case' => ['SingleCase.inc'];
+        yield 'last case without a semicolon' => ['UnterminatedCase.inc'];
+        yield 'enum whose body is never closed' => ['UnfinishedEnum.inc'];
     }
 
     /** @return iterable<string, array{string}> */

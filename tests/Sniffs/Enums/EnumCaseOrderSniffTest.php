@@ -134,6 +134,14 @@ final class EnumCaseOrderSniffTest extends TestCase
         );
     }
 
+    #[TestDox('A case without a name is left out of the order, the cases after it still checked')]
+    public function testNamelessCaseIsLeftOut(): void
+    {
+        $errors = $this->getErrorsForFixture('NamelessCase.inc');
+
+        Assert::assertSame([self::SNIFF_CODE . '.IncorrectCaseOrder'], $errors);
+    }
+
     #[TestDox('Reporting without fixing leaves the file untouched')]
     public function testReportingLeavesFileUntouched(): void
     {
@@ -146,6 +154,22 @@ final class EnumCaseOrderSniffTest extends TestCase
     public function testSingleCaseProducesNoErrors(): void
     {
         $errors = $this->getErrorsForFixture('SingleCase.inc');
+
+        Assert::assertSame([], $errors);
+    }
+
+    #[TestDox('No errors for an enum whose body is never closed')]
+    public function testUnfinishedEnumProducesNoErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('UnfinishedEnum.inc');
+
+        Assert::assertSame([], $errors);
+    }
+
+    #[TestDox('A case without a semicolon ends the cases checked')]
+    public function testUnterminatedCaseEndsTheCases(): void
+    {
+        $errors = $this->getErrorsForFixture('UnterminatedCase.inc');
 
         Assert::assertSame([], $errors);
     }

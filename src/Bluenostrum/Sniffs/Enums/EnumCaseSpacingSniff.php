@@ -84,17 +84,14 @@ final class EnumCaseSpacingSniff implements Sniff
 
         $ptr = $opener;
 
-        while (($casePtr = $phpcsFile->findNext(T_ENUM_CASE, $ptr + 1, $closer)) !== false) {
+        while (
+            ($casePtr = $phpcsFile->findNext(T_ENUM_CASE, $ptr + 1, $closer)) !== false
+            && ($semicolon = $phpcsFile->findNext(T_SEMICOLON, $casePtr, $closer)) !== false
+        ) {
             $ptr = $casePtr;
 
             if ($tokens->level($casePtr) !== $enumLevel + 1) {
                 continue;
-            }
-
-            $semicolon = $phpcsFile->findNext(T_SEMICOLON, $casePtr, $closer);
-
-            if ($semicolon === false) {
-                break;
             }
 
             $cases[] = [

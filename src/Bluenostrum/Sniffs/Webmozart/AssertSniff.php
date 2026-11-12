@@ -307,15 +307,9 @@ final class AssertSniff implements Sniff
         return in_array($code, [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE], true);
     }
 
-    private function isStatementStart(File $phpcsFile, TokenStack $tokens, int $classStart): bool
+    private function isStatementStart(TokenStack $tokens, int $classStart): bool
     {
-        $prev = $phpcsFile->findPrevious(Tokens::EMPTY_TOKENS, $classStart - 1, null, true);
-
-        if ($prev === false) {
-            return true;
-        }
-
-        return match ($tokens->code($prev)) {
+        return match ($tokens->code($this->previousExcept($tokens, $classStart - 1, Tokens::EMPTY_TOKENS))) {
             T_SEMICOLON,
             T_OPEN_CURLY_BRACKET,
             T_CLOSE_CURLY_BRACKET,
@@ -352,27 +346,36 @@ final class AssertSniff implements Sniff
         };
     }
 
+    /**
+     * Returns the closest token at or before the given one whose code is not among $skipped. The
+     * first token of a file is its open tag or inline HTML, never skipped, so there always is one.
+     *
+     * @param array<int|string> $skipped
+     */
+    private function previousExcept(TokenStack $tokens, int $ptr, array $skipped): int
+    {
+        while (in_array($tokens->code($ptr), $skipped, true)) {
+            --$ptr;
+        }
+
+        return $ptr;
+    }
+
     #[Override]
     public function process(File $phpcsFile, int $stackPtr): void
     {
         $tokens = TokenStack::fromFile($phpcsFile);
 
-        $classPtr = $phpcsFile->findPrevious(T_WHITESPACE, $stackPtr - 1, null, true);
+        $classStart = $this->previousExcept($tokens, $stackPtr - 1, [T_WHITESPACE]);
 
-        if ($classPtr === false) {
-            return;
-        }
-
-        $classStart = $classPtr;
-
-        $calledName = $tokens->content($classPtr);
+        $calledName = $tokens->content($classStart);
 
         if (! $this->isWebmozartAssert($phpcsFile, $tokens, $calledName)) {
             return;
         }
 
         // Only handle Assert calls that are standalone statements.
-        if (! $this->isStatementStart($phpcsFile, $tokens, $classStart)) {
+        if (! $this->isStatementStart($tokens, $classStart)) {
             return;
         }
 

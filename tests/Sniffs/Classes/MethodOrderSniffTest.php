@@ -167,6 +167,14 @@ final class MethodOrderSniffTest extends TestCase
         Assert::assertSame(['Method "beta()" is out of order. Expected "alpha()" at this position.'], $errors);
     }
 
+    #[TestDox('A function without a name is left out of the order')]
+    public function testNamelessMethodIsLeftOut(): void
+    {
+        $errors = $this->getErrorsForFixture('NamelessMethod.inc');
+
+        Assert::assertSame(['Method "zeta()" is out of order. Expected "alpha()" at this position.'], $errors);
+    }
+
     #[TestDox('No errors when private sorts before public alphabetically')]
     public function testPrivateBeforePublicAlphabeticallyIsCorrect(): void
     {
@@ -190,6 +198,14 @@ final class MethodOrderSniffTest extends TestCase
     public function testSingleMethodProducesNoErrors(): void
     {
         $errors = $this->getErrorsForFixture('SingleMethod.inc');
+
+        Assert::assertSame([], $errors);
+    }
+
+    #[TestDox('No errors for a class whose body is never closed')]
+    public function testUnfinishedClassProducesNoErrors(): void
+    {
+        $errors = $this->getErrorsForFixture('UnfinishedClass.inc');
 
         Assert::assertSame([], $errors);
     }

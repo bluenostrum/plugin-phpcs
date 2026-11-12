@@ -197,13 +197,10 @@ final class EnumCaseOrderSniff implements Sniff
 
         $casePtr = $opener;
 
-        while (($casePtr = $phpcsFile->findNext(T_ENUM_CASE, $casePtr + 1, $closer)) !== false) {
-            $semicolon = $phpcsFile->findNext(T_SEMICOLON, $casePtr, $closer);
-
-            if ($semicolon === false) {
-                break;
-            }
-
+        while (
+            ($casePtr = $phpcsFile->findNext(T_ENUM_CASE, $casePtr + 1, $closer)) !== false
+            && ($semicolon = $phpcsFile->findNext(T_SEMICOLON, $casePtr, $closer)) !== false
+        ) {
             $namePtr = $phpcsFile->findNext(T_STRING, $casePtr, $semicolon);
 
             if ($namePtr === false) {

@@ -48,7 +48,7 @@ final class EnumCaseUppercaseSniff implements Sniff
             $namePtr = $phpcsFile->findNext(T_STRING, $casePtr, $closer);
 
             if ($namePtr === false) {
-                continue;
+                return;
             }
 
             $name = $tokens->content($namePtr);

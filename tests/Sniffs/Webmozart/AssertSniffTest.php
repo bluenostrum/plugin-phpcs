@@ -200,6 +200,12 @@ final class AssertSniffTest extends TestCase
         Assert::assertSame(['14:NotMultiLine'], $this->getErrorLinesForFixture('MultipleImports.inc'));
     }
 
+    #[TestDox('A call without arguments needs no multi-line form, only the blank line after it')]
+    public function testNoArgumentsNeedsOnlyTheBlankLine(): void
+    {
+        Assert::assertSame(['13:NoBlankLineAfter'], $this->getErrorLinesForFixture('NoArguments.inc'));
+    }
+
     #[TestDox('No errors for an Assert class that is not Webmozart')]
     public function testNonWebmozartAssertProducesNoErrors(): void
     {
@@ -240,6 +246,12 @@ final class AssertSniffTest extends TestCase
         Assert::assertContains(self::SNIFF_CODE . '.NotMultiLine', $errors);
     }
 
+    #[TestDox('A call with whitespace before the double colon is checked')]
+    public function testSpacedDoubleColonIsChecked(): void
+    {
+        Assert::assertSame(['13:NotMultiLine'], $this->getErrorLinesForFixture('SpacedDoubleColon.inc'));
+    }
+
     #[TestDox('Only Assert calls that start a statement and call a named method are checked')]
     public function testStatementPositions(): void
     {
@@ -264,6 +276,18 @@ final class AssertSniffTest extends TestCase
             file_get_contents(self::FIXTURE_DIR . 'TabIndented.inc.fixed'),
             $localFile->fixer->getContents(),
         );
+    }
+
+    #[TestDox('A call cut off before its argument list is ignored')]
+    public function testUnfinishedCallIsIgnored(): void
+    {
+        Assert::assertSame([], $this->getErrorLinesForFixture('UnfinishedCall.inc'));
+    }
+
+    #[TestDox('A call without a terminating semicolon needs no blank line after it')]
+    public function testUnterminatedCallNeedsNoBlankLine(): void
+    {
+        Assert::assertSame(['4:NotMultiLine'], $this->getErrorLinesForFixture('UnterminatedCall.inc'));
     }
 
     #[TestDox('An import without a terminating semicolon is ignored')]
