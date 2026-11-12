@@ -6,8 +6,8 @@ namespace Bluenostrum\Configuration;
 
 use Bluenostrum\Composer\InvalidSettings;
 use Bluenostrum\Standard;
-use DOMDocument;
-use DOMElement;
+use Dom\Element;
+use Dom\XMLDocument;
 use RuntimeException;
 
 use function array_map;
@@ -65,16 +65,12 @@ final readonly class Configuration
 
     /** @param array<string, string> $attributes */
     private static function element(
-        DOMDocument $document,
+        XMLDocument $document,
         string $name,
         array $attributes,
         string|null $text = null,
-    ): DOMElement {
+    ): Element {
         $element = $document->createElement($name);
-
-        if ($element === false) {
-            throw new RuntimeException(sprintf('Could not create the <%s> element.', $name));
-        }
 
         foreach ($attributes as $attribute => $value) {
             $element->setAttribute($attribute, $value);
@@ -92,8 +88,8 @@ final readonly class Configuration
      * anchored at $root when its paths are literal, or one under each sniff it names.
      */
     private static function exclude(
-        DOMDocument $document,
-        DOMElement $ruleset,
+        XMLDocument $document,
+        Element $ruleset,
         Exclusion $exclusion,
         string $root,
     ): void {
@@ -128,13 +124,11 @@ final readonly class Configuration
 
         $exclusions = Settings::of($codebase);
 
-        $document = new DOMDocument('1.0');
+        $document = XMLDocument::createEmpty();
 
         $document->formatOutput = true;
 
         $ruleset = self::element($document, 'ruleset', ['name' => 'project']);
-
-        $document->appendChild($ruleset);
 
         $ruleset->appendChild(self::element($document, 'arg', ['value' => 'p']));
 
@@ -150,7 +144,7 @@ final readonly class Configuration
             self::exclude($document, $ruleset, $exclusion, $codebase->project->root);
         }
 
-        return (string) $document->saveXML();
+        return sprintf("<?xml version=\"1.0\"?>\n%s\n", $document->saveXml($ruleset));
     }
 
     /**

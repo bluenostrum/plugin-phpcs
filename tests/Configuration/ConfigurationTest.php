@@ -16,19 +16,23 @@ use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 use function dirname;
 use function file_get_contents;
 use function file_put_contents;
 use function json_encode;
 use function mkdir;
+use function restore_error_handler;
 use function rmdir;
+use function set_error_handler;
 use function sort;
 use function sprintf;
 use function strlen;
 use function substr;
 use function unlink;
 
+use const E_WARNING;
 use const JSON_THROW_ON_ERROR;
 
 #[CoversClass(Configuration::class)]
@@ -199,6 +203,33 @@ final class ConfigurationTest extends TestCase
             '<rule ref="../src/Bluenostrum/ruleset.xml"/>',
             Configuration::for(Codebase::at($repository)),
         );
+    }
+
+    #[TestDox('write() fails naming the file it cannot write')]
+    public function testRefusesAnUnwritableFile(): void
+    {
+        $project = new TemporaryProject();
+
+        $project->composer(['autoload' => ['psr-4' => ['Acme\\' => 'src/']]]);
+
+        $project->write('src/A.php');
+
+        mkdir($project->root . '/var/phpcs.xml.dist', recursive: true);
+
+        set_error_handler(static fn (): bool => true, E_WARNING);
+
+        try {
+            Configuration::write(Codebase::at($project->root));
+
+            Assert::fail('No exception was thrown.');
+        } catch (RuntimeException $runtimeException) {
+            Assert::assertSame(
+                sprintf('Could not write %s/var/phpcs.xml.dist.', $project->root),
+                $runtimeException->getMessage(),
+            );
+        } finally {
+            restore_error_handler();
+        }
     }
 
     #[TestDox('Settings that weaken the standard stop the generation')]
