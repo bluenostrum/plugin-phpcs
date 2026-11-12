@@ -41,6 +41,8 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
         yield 'several attributes in one group' => ['MultipleInGroup.inc'];
         yield 'nested call with its own arguments' => ['NestedCall.inc'];
         yield 'multi-line arguments shifted deeper and shallower' => ['Reindent.inc'];
+        yield 'closure with its own attributes and body' => ['Closure.inc'];
+        yield 'arrow function, first and last' => ['ArrowFunction.inc'];
     }
 
     /**
@@ -90,6 +92,34 @@ final class RequireMultiLineArgumentsSniffTest extends TestCase
         $localFile->process();
 
         return $localFile;
+    }
+
+    #[TestDox('An arrow function argument ends at the comma or parenthesis after its body')]
+    public function testArrowFunctionEndsAtItsBody(): void
+    {
+        $errors = $this->getErrorsForFixture('ArrowFunction.inc');
+
+        Assert::assertCount(2, $errors);
+
+        foreach ($errors as $error) {
+            Assert::assertSame(
+                'Attribute Assert\\Callback has 2 arguments and must be written with one argument per line.',
+                $error['message'],
+            );
+        }
+    }
+
+    #[TestDox('Commas inside a closure argument, its attributes or its body do not split the argument')]
+    public function testClosureCountsAsOneArgument(): void
+    {
+        $errors = $this->getErrorsForFixture('Closure.inc');
+
+        Assert::assertCount(1, $errors);
+
+        Assert::assertSame(
+            'Attribute Assert\\Callback has 2 arguments and must be written with one argument per line.',
+            $errors[0]['message'],
+        );
     }
 
     #[TestDox('No errors for correctly formatted attributes')]

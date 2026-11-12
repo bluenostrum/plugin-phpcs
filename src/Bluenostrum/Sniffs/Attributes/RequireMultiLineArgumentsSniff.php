@@ -349,10 +349,6 @@ final class RequireMultiLineArgumentsSniff implements Sniff
             return $tokens->pointer($ptr, 'bracket_closer');
         }
 
-        if ($tokens->findPointer($ptr, 'scope_opener') === $ptr) {
-            return $tokens->pointer($ptr, 'scope_closer');
-        }
-
         return $ptr;
     }
 }
