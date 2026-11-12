@@ -166,7 +166,7 @@ are excluded.
 
 | Sniff | Requires | Fixes |
 |---|---|---|
-| `Bluenostrum.Attributes.RequireMultiLineArguments` | An attribute with two or more arguments has one argument per line, the parentheses on lines of their own; an attribute with one argument may stay inline | Yes, except an argument list holding comments |
+| `Bluenostrum.Attributes.RequireMultiLineArguments` | An attribute with two or more arguments has one argument per line, the parentheses on lines of their own; an attribute with one argument may stay inline. A nested call, array, closure or arrow function is one argument | Yes, except an argument list holding comments |
 | `Bluenostrum.Classes.AttributeOrder` | Attribute groups on a declaration, and the attributes inside one group, sorted by name | Yes |
 | `Bluenostrum.Classes.MethodOrder` | In a class or enum, the constructor first, then every other method alphabetically | Yes |
 | `Bluenostrum.Enums.EnumCaseOrder` | Enum cases sorted by name, case-insensitively, each keeping its docblock and attributes | Yes |

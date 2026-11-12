@@ -9,6 +9,17 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+### Changed
+
+- `composer phpcs` takes an optional `ProcessExecutor`, so a test runs it in process and reads PHP_CodeSniffer's output; Composer's own runs the tool otherwise. The command's tests run in process, since coverage follows no child process, and the package is covered to the line under the `composer coverage` of `bluenostrum/plugin-phpunit` 1.2, which `composer ci` runs.
+- `Configuration` builds `var/phpcs.xml.dist` with PHP's `Dom\XMLDocument` in place of `DOMDocument`, whose `createElement()` cannot fail; the written file does not change.
+- `Bluenostrum.Webmozart.Assert`, `Bluenostrum.Enums.EnumCaseOrder`, `Bluenostrum.Enums.EnumCaseSpacing` and `Bluenostrum.Enums.EnumCaseUppercase` drop checks the token stream makes unreachable or redundant; what they report does not change.
+- `symfony/console` replaces `symfony/process` among the dev requirements, for the command tests.
+
+### Fixed
+
+- `Bluenostrum.Attributes.RequireMultiLineArguments` ends an arrow function argument at the comma or parenthesis after its body. An attribute holding one, such as `#[Assert\Callback(static fn (int $a): int => $a, 'validate')]`, went unreported, the arrow function swallowing the arguments after it, and one in the last position broke the fix and stopped the run; both are now reported and fixed like any other argument.
+
 ## [2.1.1] - 2026-11-05
 
 ### Changed
