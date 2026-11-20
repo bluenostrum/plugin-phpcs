@@ -9,6 +9,8 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-11-20
+
 ### Changed
 
 - Requires PHP 8.6 (`^8.6`), up from 8.5.12; CI runs on 8.6.
@@ -91,7 +93,8 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 - The sniffs read the token stack through the internal `Bluenostrum\Helpers\TokenStack`, which checks the type of every token field it reads, so a malformed token raises an `UnexpectedValueException` or `OutOfBoundsException` instead of being read as `null`. What the sniffs report and fix is unchanged.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.2...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/2.2.0...HEAD
+[2.2.0]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.2...2.2.0
 [2.1.2]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.1...2.1.2
 [2.1.1]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.0...2.1.1
 [2.1.0]: https://github.com/bluenostrum/plugin-phpcs/compare/2.0.0...2.1.0
