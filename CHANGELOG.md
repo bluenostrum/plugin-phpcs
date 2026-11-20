@@ -9,6 +9,10 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+### Changed
+
+- Requires PHP 8.6 (`^8.6`), up from 8.5.12; CI runs on 8.6.
+
 ## [2.1.2] - 2026-11-12
 
 ### Changed
