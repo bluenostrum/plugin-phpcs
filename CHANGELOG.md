@@ -9,6 +9,18 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-11
+
+### Changed
+
+- Requires `bluenostrum/plugin-composer` `^1.2.0`, up from `^1.1.0`. The lock moves `slevomat/coding-standard` to 8.32.0, which the standard is tested against; what the sniffs report and fix does not change.
+- The development requirements rise to the bluenostrum plugins' PHP 8.6 releases (`bluenostrum/plugin-captainhook` `^2.4.0`, `bluenostrum/plugin-dependency-analyser` `^2.3.0`, `bluenostrum/plugin-infection` `^2.1.0`, `bluenostrum/plugin-phpstan` `^2.6.0`, `bluenostrum/plugin-phpunit` `^1.3.0`, `bluenostrum/plugin-rector` `^2.3.1`), with `symfony/console` `^8.2.1` and `webmozart/assert` `^2.6`.
+- CI runs on `actions/checkout` v7 and `actions/cache` v6.
+
+### Security
+
+- `composer/composer`, a development requirement, is `^2.11.4`, which fixes GHSA-9hpw-685q-356f and GHSA-374h-4mh9-7rpm.
+
 ## [2.2.0] - 2026-11-20
 
 ### Changed
@@ -93,7 +105,8 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 - The sniffs read the token stack through the internal `Bluenostrum\Helpers\TokenStack`, which checks the type of every token field it reads, so a malformed token raises an `UnexpectedValueException` or `OutOfBoundsException` instead of being read as `null`. What the sniffs report and fix is unchanged.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/2.2.0...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/2.2.1...HEAD
+[2.2.1]: https://github.com/bluenostrum/plugin-phpcs/compare/2.2.0...2.2.1
 [2.2.0]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.2...2.2.0
 [2.1.2]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.1...2.1.2
 [2.1.1]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.0...2.1.1
