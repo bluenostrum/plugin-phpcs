@@ -40,7 +40,7 @@ Iterate with scoped runs of the tools, then run `composer pre-commit` once. Ever
 
 ## Dependencies
 
-- The package is private (`"license": "proprietary"`) and installed only by bluenostrum repositories, so constraints may be raised freely.
+- The package is published under the MIT licence (`"license": "MIT"`), so its runtime constraints bind every project that installs it, not only the bluenostrum repositories.
 - `composer.lock` is committed, so CI and every checkout install the same versions; consumers resolve from `composer.json` and never see it. The CI `lowest-deps` job covers the lower bounds of the production constraints.
 - `bluenostrum/plugin-composer` is the one runtime bluenostrum requirement: `Project`, `Problems`, `InvalidSettings` and `SharedExclusions`, the reading of a project every tool plugin shares, from GitHub under the same `CORE_REPO_TOKEN` secret.
 - Private Composer repositories, the other dev dependencies from GitHub, which CI reads with the `CORE_REPO_TOKEN` secret: `bluenostrum/plugin-captainhook`, `bluenostrum/plugin-infection`, `bluenostrum/plugin-phpstan` and `bluenostrum/plugin-rector`. Every other dependency comes from Packagist.

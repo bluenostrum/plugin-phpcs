@@ -9,6 +9,10 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+### Changed
+
+- Released under the MIT licence; it was proprietary.
+
 ## [2.2.1] - 2026-12-11
 
 ### Changed

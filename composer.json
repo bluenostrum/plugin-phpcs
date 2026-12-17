@@ -1,7 +1,7 @@
 {
     "name": "bluenostrum/plugin-phpcs",
     "description": "Custom PHP_CodeSniffer rules for bluenostrum architecture enforcement, with the composer phpcs command",
-    "license": "proprietary",
+    "license": "MIT",
     "type": "composer-plugin",
     "authors": [
         {

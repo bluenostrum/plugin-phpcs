@@ -1,22 +1,23 @@
 # bluenostrum/plugin-phpcs
 
-The PHP_CodeSniffer standard every bluenostrum repository shares, the `composer phpcs` command that
-runs it, and the sniffs behind it: the Doctrine Coding Standard, the bluenostrum sniffs, and
-complexity and size ceilings for production code.
+A PHP_CodeSniffer standard, the `composer phpcs` command that runs it, and the sniffs behind
+it: the Doctrine Coding Standard, the bluenostrum sniffs, and complexity and size ceilings for production
+code.
+
+## Before you adopt it
+
+The package is published under the MIT licence. It is opinionated by design:
+
+- It owns the whole ruleset. A project leaves paths out, for every sniff or for the sniffs it
+  names, under `extra.bluenostrum.phpcs` in `composer.json`, each with its reason, but no setting
+  switches a sniff off for the whole project or raises a ceiling. An existing codebase should
+  expect a long first report; `composer phpcs --fix` repairs what the sniffs can.
+- It works on its own: require it and run `composer phpcs`. With
+  `bluenostrum/plugin-captainhook`, it also runs in the shared `composer verify` pipeline and git
+  hooks.
+- It needs PHP 8.6 and Composer 2.6 or later.
 
 ## Installation
-
-The package is private; it is served by the bluenostrum Composer registry, which needs read access
-to the bluenostrum repositories on GitHub:
-
-```json
-"repositories": [
-    {
-        "type": "composer",
-        "url": "https://bluenostrum.com/packages"
-    }
-]
-```
 
 ```bash
 composer require --dev bluenostrum/plugin-phpcs
@@ -44,8 +45,8 @@ composer phpcs --fix  # fixes what phpcbf can
 ```
 
 The command writes `var/phpcs.xml.dist` from `composer.json`, then runs PHP_CodeSniffer on it
-from the root. The file is written on every run under `var/`, which every bluenostrum repository
-ignores in git, so the root holds no tool file; point an editor integration at
+from the root. The file is written on every run under `var/`, which the project keeps
+out of git, so the root holds no tool file; point an editor integration at
 `var/phpcs.xml.dist`. It holds:
 
 - the `Bluenostrum` standard, referred to through this package's `ruleset.xml` by path;
