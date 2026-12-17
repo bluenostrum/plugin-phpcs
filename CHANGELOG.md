@@ -9,6 +9,10 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+### Changed
+
+- Requires `bluenostrum/plugin-composer` `^2.0.0`, and the repository develops against the other bluenostrum plugins' public releases.
+
 ## [3.0.0] - 2026-12-17
 
 ### Added
