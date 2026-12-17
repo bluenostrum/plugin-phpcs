@@ -1,15 +1,18 @@
 # bluenostrum/plugin-phpcs
 
-A PHP_CodeSniffer standard, the `composer phpcs` command that runs it, and the sniffs behind
-it: the Doctrine Coding Standard, the bluenostrum sniffs, and complexity and size ceilings for production
-code.
+A PHP_CodeSniffer standard, `Bluenostrum`: the Doctrine Coding Standard, the bluenostrum sniffs,
+and complexity and size ceilings for production code. Use it two ways: refer to the standard, or
+to single sniffs, from your own `phpcs.xml.dist`, or let the `composer phpcs` command run it on a
+ruleset it writes from `composer.json`.
 
 ## Before you adopt it
 
 The package is published under the MIT licence. It is opinionated by design:
 
-- It owns the whole ruleset. A project leaves paths out, for every sniff or for the sniffs it
-  names, under `extra.bluenostrum.phpcs` in `composer.json`, each with its reason, but no setting
+- The standard and its sniffs ask nothing of the project: refer to them and they run on whatever
+  paths the project's own ruleset names.
+- `composer phpcs` owns the whole ruleset. A project leaves paths out, for every sniff or for the
+  sniffs it names, under `extra.bluenostrum.phpcs` in `composer.json`, each with its reason, but no setting
   switches a sniff off for the whole project or raises a ceiling. An existing codebase should
   expect a long first report; `composer phpcs --fix` repairs what the sniffs can.
 - It works on its own: require it and run `composer phpcs`. With
@@ -23,7 +26,8 @@ The package is published under the MIT licence. It is opinionated by design:
 composer require --dev bluenostrum/plugin-phpcs
 ```
 
-The package is a Composer plugin; allow it in `config.allow-plugins`, through the `bluenostrum/plugin-*` pattern that covers every bluenostrum plugin, beside
+The package is a Composer plugin; allow it in `config.allow-plugins`, through the
+`bluenostrum/plugin-*` pattern that covers every bluenostrum plugin, beside
 `dealerdirect/phpcodesniffer-composer-installer`, which still registers the Doctrine and Slevomat
 standards it builds on. Delete the repository's `phpcs.xml.dist` and its `phpcs` and `phpcbf`
 scripts, which the command replaces:
@@ -36,6 +40,40 @@ scripts, which the command replaces:
     }
 }
 ```
+
+## The standard on its own
+
+The standard is the `src/Bluenostrum/` directory of the package, its `ruleset.xml` and the sniffs.
+The package registers no `installed_paths` entry for it, so PHP_CodeSniffer does not find it by
+name: refer to it by path from your own `phpcs.xml.dist`, which resolves the path against its own
+directory:
+
+```xml
+<?xml version="1.0"?>
+<ruleset name="Project">
+    <file>src</file>
+    <rule ref="vendor/bluenostrum/plugin-phpcs/src/Bluenostrum"/>
+</ruleset>
+```
+
+The whole standard brings the Doctrine Coding Standard and everything under
+[What the standard enables](#what-the-standard-enables), the ceilings and their exclusions
+included: no ceiling under `tests/`, `bin/` or `resources/`, no file length under `Entity/` and no
+line length under `resources/migrations/`. For one sniff of the [Sniffs](#sniffs) alone, refer to
+its file instead, and nothing else comes with it:
+
+```xml
+<rule ref="vendor/bluenostrum/plugin-phpcs/src/Bluenostrum/Sniffs/Enums/EnumCaseUppercaseSniff.php"/>
+```
+
+The Doctrine and Slevomat standards still come through
+`dealerdirect/phpcodesniffer-composer-installer`, which stays allowed in `config.allow-plugins`.
+
+The package is a Composer plugin. To use the standard without the command, deny the plugin in
+`config.allow-plugins` (`"bluenostrum/plugin-phpcs": false`): Composer installs it without
+loading it.
+`bluenostrum/plugin-captainhook`'s `doctor` refuses a phpcs ruleset at the root, so use the
+standard this way only in a project without that package.
 
 ## Usage
 
@@ -61,7 +99,7 @@ so the file writes them one level up (`../src`). Nothing on the command line is 
 so nothing narrows the run; a scoped `vendor/bin/phpcs --standard=var/phpcs.xml.dist src/Thing.php`
 by hand still works on the written file.
 
-## Exclusions
+## Settings
 
 What a repository must leave out of the run goes under `extra.bluenostrum.phpcs.exclude` in
 `composer.json`, one entry per reason:
@@ -104,45 +142,44 @@ that would weaken the standard, and runs nothing:
   (`Generic.Files.LineLength.TooLong`).
 - A field or setting it does not know.
 
-## Shared exclusions
+### Paths no tool checks
 
-A path that holds no code to check at all, for any tool (fixtures, generated files, a test
-project), goes once under `extra.bluenostrum.exclude`, which every bluenostrum tool plugin reads,
-instead of once per tool:
+A path that holds no code to check, such as fixtures, generated files or a test project, goes
+once under `extra.bluenostrum.exclude`, which every bluenostrum tool plugin reads, instead of once
+per tool:
 
 ```json
 "extra": {
     "bluenostrum": {
         "exclude": [
             {
-                "paths": ["tests/Fixture", "generated/*.php"],
-                "reason": "Fixtures and generated code hold no code to check."
+                "paths": ["tests/Fixture", "resources/generated/*.php"],
+                "reason": "Fixtures and generated code hold nothing to check."
             }
         ]
     }
 }
 ```
 
-| Field | Holds |
-|---|---|
-| `paths` | Paths relative to the root, files or directories; a `*` matches any characters within one segment, never `/`, and is the only wildcard (`?` and `[` are taken literally) |
-| `reason` | Why the paths hold no code to check |
+Each exclusion holds `paths`, relative to the root, and the `reason` they hold no code to check.
+Only `*` is a wildcard, matching any characters within one path segment, never across `/`; a `?`
+or `[` stands for itself. A directory excludes what lies below it, never a sibling sharing its
+name: `tests/Fixture` leaves `tests/FixtureTest.php` and `tests/Fixtures/` alone.
 
-Each path is expanded against the root, and every file or directory it matches becomes an
-`<exclude-pattern>` of the ruleset, after the exclusions of `phpcs.exclude`. Unlike those, which
-PHP_CodeSniffer matches as patterns anywhere in a path, a shared one is anchored at the root and
-ends at a `/` or the path's end, case-sensitively: excluding `tests/Fixture` leaves
-`tests/FixtureTest.php`, `tests/Fixtures/` and `src/tests/Fixture` checked. The pattern holds
-the root's absolute path, which `var/` keeps out of git. The command refuses, with every problem
-at once, after those of `phpcs.exclude`:
+Every file or directory a path matches becomes an `<exclude-pattern>` of the ruleset, after the
+exclusions of `extra.bluenostrum.phpcs`. Unlike those, which PHP_CodeSniffer matches as patterns
+anywhere in a path, a shared one is anchored at the root and ends at a `/` or the path's end,
+case-sensitively, so `tests/Fixture` also leaves `src/tests/Fixture` checked. The pattern holds
+the root's absolute path, which `var/` keeps out of git.
 
-- An exclude that is no list, or an entry that is no object of `paths` and `reason`.
-- An entry without `reason`, or without `paths`, or a field it does not know.
-- A path that is absolute, climbs out with `..`, or is the whole project (`.`).
-- A path or pattern that matches nothing.
-- A path or pattern that covers a layout directory, `bin`, `public`, `src` or `tests`: matches
-  the directory itself, or every file and directory directly inside it, dotfiles included
-  (`src/*`, or `src/*.php` when `src/` holds only PHP files).
+The command refuses, after the problems of the other settings:
+
+- An `exclude` that is no list, an exclusion that is no object of `paths` and `reason`, one
+  without either or with a field it does not know, and a path or reason that is blank.
+- A path that is absolute or climbs out with `..`, is the whole project (`.`), or matches nothing.
+- A path that covers a layout directory, `bin`, `public`, `src` or `tests`, one problem each:
+  one that is the directory, or matches every file and directory directly inside it, dotfiles
+  included (`src/*`, or `src/*.php` when `src` holds PHP files only).
 
 ## What the standard enables
 
@@ -177,7 +214,7 @@ are excluded.
 | `Bluenostrum.Formatting.StatementSpacing` | A blank line after a statement that assigns to a variable (`$x = …`, `$this->x = …`, `$x['key'] .= …`) or calls a method (`$object->call()`, `$object?->call()`, `self::call()`, `Name::call()`, a chain of calls being one statement) before the next statement, so no two assignments are adjacent and `Generic.Formatting.MultipleStatementAlignment` leaves each `=` one space. A comment on the statement's line stays with it; the last statement of a block needs none before `}`. Function calls, statements in a `for`, `while` or `if` condition, and property and constant declarations are left alone | Yes |
 | `Bluenostrum.Webmozart.Assert` | Every `Webmozart\Assert\Assert` call written one argument per line with a trailing comma, and followed by a blank line unless it closes its block | Yes |
 
-## The plugin contract
+## With plugin-captainhook
 
 `extra.bluenostrum.plugin` in this package's `composer.json` declares the `phpcs` command and the
 `phpcs` settings key to `bluenostrum/plugin-captainhook`, whose `verify` runs the command and whose
