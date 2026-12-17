@@ -9,6 +9,8 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-17
+
 ### Added
 
 - The package metadata names its homepage, issue tracker, source and security policy, and keywords for Packagist search.
@@ -115,7 +117,8 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 - The sniffs read the token stack through the internal `Bluenostrum\Helpers\TokenStack`, which checks the type of every token field it reads, so a malformed token raises an `UnexpectedValueException` or `OutOfBoundsException` instead of being read as `null`. What the sniffs report and fix is unchanged.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/2.2.1...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-phpcs/compare/3.0.0...HEAD
+[3.0.0]: https://github.com/bluenostrum/plugin-phpcs/compare/2.2.1...3.0.0
 [2.2.1]: https://github.com/bluenostrum/plugin-phpcs/compare/2.2.0...2.2.1
 [2.2.0]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.2...2.2.0
 [2.1.2]: https://github.com/bluenostrum/plugin-phpcs/compare/2.1.1...2.1.2
