@@ -9,6 +9,10 @@ Releases before 1.12.1 are not recorded here; their tags and commits on GitHub d
 
 ## [Unreleased]
 
+### Added
+
+- The package metadata names its homepage, issue tracker, source and security policy, and keywords for Packagist search.
+
 ### Changed
 
 - Released publicly on Packagist under the MIT licence; it was proprietary.

@@ -1,14 +1,28 @@
 {
     "name": "bluenostrum/plugin-phpcs",
-    "description": "Custom PHP_CodeSniffer rules for bluenostrum architecture enforcement, with the composer phpcs command",
+    "description": "A strict PHP_CodeSniffer standard with custom sniffs you can use on its own, and a composer phpcs command running it",
     "license": "MIT",
     "type": "composer-plugin",
+    "keywords": [
+        "phpcs",
+        "php-codesniffer",
+        "coding-standard",
+        "code-style",
+        "code-quality",
+        "composer-plugin"
+    ],
     "authors": [
         {
             "name": "Antonio del Olmo",
             "email": "adelolmo@bluenostrum.com"
         }
     ],
+    "homepage": "https://github.com/bluenostrum/plugin-phpcs",
+    "support": {
+        "issues": "https://github.com/bluenostrum/plugin-phpcs/issues",
+        "source": "https://github.com/bluenostrum/plugin-phpcs",
+        "security": "https://github.com/bluenostrum/plugin-phpcs/security/policy"
+    },
     "require": {
         "php": "^8.6",
         "ext-dom": "*",
